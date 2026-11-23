@@ -20,6 +20,15 @@
   <use name="RecoVertex/LinearizationPointFinders"/>
   <use name="TrackingTools/TransientTrack"/>
   <use name="TrackingTools/Records"/>
+  <use name="DataFormats/EcalRecHit"/>
+  <use name="DataFormats/EcalDetId"/>
+  <use name="DataFormats/EgammaReco"/>
+  <use name="Geometry/CaloGeometry"/>
+  <use name="Geometry/CaloTopology"/>
+  <use name="Geometry/Records"/>
+  <use name="RecoCaloTools/Navigation"/>
+  <use name="RecoEcal/EgammaCoreTools"/>
+  <use name="BsToMuMuGammaAnalysis/RadiativeAnalysis"/>
   <use name="root"/>
   <flags EDM_PLUGIN="1"/>
 </library>
