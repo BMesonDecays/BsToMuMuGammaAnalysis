@@ -33,7 +33,8 @@ reco::Photon::P4type MMGVertexFit::energyType(const reco::Photon& photon)
 // The scaling is done along e_phi and e_theta, the directions perpendicular to the photon
 // that the fit measures, so the factors mean the same in the barrel and the endcap.
 // The component along the photon (shower depth) drops out of the fit and is not scaled.
-TMatrixD MMGVertexFit::clusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const
+TMatrixD MMGVertexFit::scaledClusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools,
+                                               bool& placeholder) const
     {
         const TMatrixD cov = lazyTools.covariancesXYZ(*photon.superCluster());
         const ErrorScale& scale = photon.isEB() ? ebScale_ : eeScale_;
@@ -47,11 +48,24 @@ TMatrixD MMGVertexFit::clusterCovariance(const reco::Photon& photon, const EcalC
         for (int a = 0; a < 3; ++a)
             for (int b = 0; b < 3; ++b)
                 S(a, b) = scale.clusterPhi * ePhi[a] * ePhi[b] + scale.clusterTheta * eTheta[a] * eTheta[b] + u[a] * u[b];
-        TMatrixD scaled = S * cov * S;
         // covariancesXYZ returns 999.9 in every element if no crystal has a positive weight: not a measurement
-        const bool placeholder = cov(0, 0) > 999. && cov(0, 1) > 999. && cov(1, 2) > 999.;
+        placeholder = cov(0, 0) > 999. && cov(0, 1) > 999. && cov(1, 2) > 999.;
+        return S * cov * S;
+    }
+
+TMatrixD MMGVertexFit::clusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const
+    {
+        bool placeholder = false;
+        TMatrixD scaled = scaledClusterCovariance(photon, lazyTools, placeholder);
+        const ErrorScale& scale = photon.isEB() ? ebScale_ : eeScale_;
         if (scale.clusterMinSigma > 0. && !placeholder)
-            applyMinimumSigma(scaled, ePhi, eTheta, scale.clusterMinSigma);
+            {
+                const double phi = photon.phi(), theta = photon.theta();
+                const double ePhi[3] = {-std::sin(phi), std::cos(phi), 0.};
+                const double eTheta[3] = {std::cos(theta) * std::cos(phi), std::cos(theta) * std::sin(phi),
+                                          -std::sin(theta)};
+                applyMinimumSigma(scaled, ePhi, eTheta, scale.clusterMinSigma);
+            }
         return scaled;
     }
 
@@ -109,6 +123,23 @@ void MMGVertexFit::applyMinimumSigma(TMatrixD& cov, const double* ePhi, const do
                     for (int b = 0; b < 3; ++b)
                         cov(a, b) += add * w[a] * w[b];
             }
+    }
+
+int MMGVertexFit::clusterCovarianceDegenerate(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const
+    {
+        if (!hasClusterHits(photon)) return -1;
+        bool placeholder = false;
+        const TMatrixD scaled = scaledClusterCovariance(photon, lazyTools, placeholder);
+        if (placeholder) return -1;
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b)
+                if (!std::isfinite(scaled(a, b))) return -1;
+        const double phi = photon.phi(), theta = photon.theta();
+        const double ePhi[3] = {-std::sin(phi), std::cos(phi), 0.};
+        const double eTheta[3] = {std::cos(theta) * std::cos(phi), std::cos(theta) * std::sin(phi), -std::sin(theta)};
+        double P[2][2];
+        projectCovariance(scaled, ePhi, eTheta, P);
+        return isPositiveDefinite(P) ? 0 : 1;
     }
 
 bool MMGVertexFit::hasClusterHits(const reco::Photon& photon)

@@ -91,6 +91,12 @@ class MMGVertexFit
         // with clusterMinSigma > 0 a degenerate V' gets the minimum uncertainty in the plane perpendicular to u
         TMatrixD clusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const;
 
+        // is the cluster covariance degenerate in the plane perpendicular to the photon (one crystal, or crystals in one
+        // row/column of the supercluster), before clusterMinSigma? 1 yes, 0 no, -1 not computable (no cluster
+        // hits, no crystal with a positive weight, not finite). Such photons have a worse energy resolution
+        // (report.md 2026-11-23); they are fitted only with clusterMinSigma > 0.
+        int clusterCovarianceDegenerate(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const;
+
         // raises the eigenvalues of a degenerate covariance in the plane (ePhi, eTheta) to minSigma^2 (see ErrorScale)
         static void applyMinimumSigma(TMatrixD& cov, const double* ePhi, const double* eTheta, double minSigma);
 
@@ -186,6 +192,10 @@ class MMGVertexFit
             const TransientTrackBuilder* TTBuilder) const;
 
     private:
+        // S V S without clusterMinSigma; placeholder: covariancesXYZ found no crystal with a positive weight
+        TMatrixD scaledClusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools,
+                                         bool& placeholder) const;
+
         ErrorScale ebScale_;
         ErrorScale eeScale_;
 };

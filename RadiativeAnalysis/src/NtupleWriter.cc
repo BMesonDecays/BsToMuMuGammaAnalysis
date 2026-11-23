@@ -91,7 +91,7 @@ namespace bmmg {
 
     // ---- photons ----
     bookInts(b_, "pho_", {"index", "isEB", "isEE", "tightId", "hasPixelSeed", "hasConversionTracks", "hasClusterHits",
-                             "fitInputStatus"});
+                             "fitInputStatus", "clusterDegenerate"});
     bookFloats(b_, "pho_", {"pt", "eta", "phi", "energy", "energyErr", "mva", "scEnergy", "scRawEnergy", "scEta",
                             "scPhi", "scEtaWidth", "scPhiWidth", "r9", "sigmaIetaIeta", "sigmaIetaIphi",
                             "sigmaIphiIphi", "hOverE", "seedTime", "fitEnergyErr", "pfIsoCharged", "pfIsoNeutral",
@@ -349,6 +349,7 @@ namespace bmmg {
       b_.vec<int>("pho_hasConversionTracks").push_back(pho.hasConversionTracks());
       b_.vec<int>("pho_hasClusterHits").push_back(clusterHits);
       b_.vec<int>("pho_fitInputStatus").push_back(fitter.photonInputStatus(pho, lazyTools));
+      b_.vec<int>("pho_clusterDegenerate").push_back(fitter.clusterCovarianceDegenerate(pho, lazyTools));
       b_.vec<float>("pho_pt").push_back(pho.pt());
       b_.vec<float>("pho_eta").push_back(pho.eta());
       b_.vec<float>("pho_phi").push_back(pho.phi());
