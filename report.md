@@ -33,6 +33,46 @@ Entries are newest first.
 
 ---
 
+## 2026-11-23: Minimum cluster position uncertainty for degenerate cluster covariances (`clusterMinSigma`), validated on the fit
+
+**Implementation** (`MMGVertexFit`):
+- New field `ErrorScale::clusterMinSigma`, set by the module parameters `clusterMinSigmaEB/EE` and the `runNtuplizer_cfg.py` option `clusterMinSigma=EB,EE`. The default `0,0` leaves the behaviour unchanged.
+- It applies only to a scaled cluster covariance that is degenerate in the plane perpendicular to the photon: a single crystal (zero matrix) or crystals in one row or column (rank 1).
+- For such a matrix, the eigenvalues of the 2×2 covariance below minSigma² are raised to it. The shower-depth direction and regular matrices are not changed.
+- The 999.9 placeholder that `covariancesXYZ` returns when no crystal has weight is left as it is.
+- Unit tests cover the zero, rank-1 and regular cases (`testBmmgLibrary`: 69 assertions in 9 test cases pass).
+- Values from the cluster pulls (entry below): 0.25 cm in the barrel, 0.40 cm in the endcaps.
+
+**Validation** (`Study/test/minSigmaValidation.py`). The ntuplizer was run on the local MINIAOD test file (32884 events, `channels=mmg`, `skim=0`) with `clusterMinSigma=0,0` and `0.25,0.40`; candidates are matched by event and candidate index.
+
+- **Recovered:** 384 of the 392 gen-matched candidates with input status 4 are fitted (EB 168 of 170, EE 216 of 222).
+  - Fitted gen-matched candidates: EB +5.2%, EE +17.0%.
+  - After the analysis preselection, in the signal window: EB +4.3%, EE +13.8%, total +6.3%.
+- **Regular candidates are unaffected.** 20 of 4859 fits differ between the runs, all non-converging fits (vtxProb ≈ 0, Δm ~ 1 GeV) in events without a recovered candidate. This is the known run-to-run non-determinism.
+- **Fit quality of the recovered candidates:**
+  - **Vertex probability:** the same distribution as the regular ones (vtxProb ≤ 1e-3: 19.0% vs 17.9% EB, 22.7% vs 22.8% EE).
+  - **Vertex:** residuals s68 46–58 µm vs 64–81 µm (EB); pulls 1.18–1.35 vs 1.40–1.41 (EB) and 1.23–1.29 vs 1.36–1.45 (EE).
+  - So the error model is consistent.
+- **Mass resolution of the recovered candidates is worse:**
+  - s68: EB 162 MeV vs 107, EE 262 vs 183.
+  - Mass pull: EB 1.54 vs 1.21 (EE 1.19 vs 1.16).
+  - This is already so before the fit (pre-fit s68: EB 204 vs 148, EE 264 vs 202), so it comes from the photon energy, not from the fit.
+- **Why the energy is worse** (`ClusterCovStudy`): these compact clusters (median 2–3 supercluster crystals, E_5×5/E ≈ 0.7) have a worse energy response.
+  - E/E_gen core width: EB 7.5% vs 2.5%; EE 12% with +9% bias vs 6% with +2%.
+  - Their energy error is underestimated more: pull s68 1.9 / 1.7 vs 1.4.
+- **Background in data:**
+  - The local data test file has only 25 mmg candidates, too few.
+  - Instead: 55 v3 data ntuples (2022C, ParkingDoubleMuonLowMass1), all candidates, pre-fit mass in the sidebands, with trigger matching and the vetoes.
+  - Status-4 candidates are 0.3% of the status-0 ones; signal MC with the same cuts in the window has 6.2%.
+  - Corrected for the event skim, the extra background is at most about 1.8%. The correction is conservative: in the stored events only 19% of the status-0 candidates have another passing mmg candidate, and candidates of other channels also keep events.
+  - Without further selection, S/√B gains about 5%.
+
+**Conclusion.** The option recovers about 6% of the signal (14% in the endcaps) for at most 2% more background, with a correct vertex error model but worse mass resolution. The gain after the BDT and the mass fit is probably smaller than 5%.
+
+**Recommendation.** Enable `clusterMinSigma=0.25,0.40` in the next production. Also store a flag for these photons (e.g. `pho_clusterDegenerate`), so the BDT can use their worse energy resolution and the energy error can be scaled separately for them. The option is off by default; nothing is changed in the existing ntuples.
+
+---
+
 ## 2026-11-23: Photons with a cluster covariance that is not positive definite (study; no change of the fit)
 
 **Background.** 7.9% of the gen-matched mmg candidates in MINIAOD are not fitted: the photon input status is 4,
