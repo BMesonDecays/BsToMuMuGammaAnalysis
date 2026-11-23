@@ -33,6 +33,44 @@ Entries are newest first.
 
 ---
 
+## 2026-11-23: Photons with a cluster covariance that is not positive definite (study; no change of the fit)
+
+**Background.** 7.9% of the gen-matched mmg candidates in MINIAOD are not fitted: the photon input status is 4,
+because the cluster position covariance is not positive definite in the plane perpendicular to the photon.
+
+**How it was studied.**
+- Analyzer `Study/plugins/ClusterCovStudy.cc` (`Study/test/clusterCov_cfg.py`), run on the local MINIAOD test file
+  (32884 events; 8340 slimmedPhotons with pt > 5 GeV, of which 6095 are matched to the signal photon).
+- For each photon it repeats the crystal loop of `covariancesXYZ`.
+- Analysis script: `Study/test/clusterCov.py`. Output: `/eos/user/s/sslawins/bmmg/note_inputs/clusterCov.root`.
+
+**What the matrices look like.** 818 photons have status 4.
+- The rechits are there: 25 of 25 in the 5×5 window, median.
+- `covariancesXYZ` weights each crystal by its supercluster fraction, so only supercluster crystals count. The superclusters of these photons have a median of 2 crystals.
+- **One crystal** (133 photons): the matrix is exactly 0.
+- **2–4 crystals in one row or one column** (663): rank 1. There is a spread along the line and zero across it.
+- **Other** (22): 2–4 crystals in an L, numerically degenerate.
+
+**How common it is.**
+- Signal photons in the barrel: 5.0%.
+- Signal photons in the endcaps: 20.2%.
+
+**Position quality.** These photons are compact showers, not bad ones. The residual from the generated line (s68) is 8.0 / 3.2 mm (φ / θ) in the barrel against 8.6 / 2.7 mm for the good photons, and 5.0 / 4.4 mm in the endcaps against 9.1 / 3.8 mm.
+
+**Recovery, judged by the core width of the cluster pulls of the signal photons.** The good photons, with the current errors, have 0.98 / 0.96 (EB) and 0.83 / 0.98 (EE).
+- **A. Floor the eigenvalues of the scaled 2×2 covariance at δ², only for the degenerate matrices.**
+  - EB: δ = 2.5 mm gives 1.00 / 0.88.
+  - EE: δ = 4 mm gives 0.87 / 0.98.
+  - The good photons are not touched.
+  - Applied to all photons, the floor would also enlarge the good ones' errors: in the barrel their scaled eigenvalues are themselves about 2 mm, so 94% would be changed at 2 mm.
+- **B. Covariance from all crystals of the 5×5 window** (`noZS::EcalClusterTools::covariancesXYZ`, fraction 1).
+  - 814 of the 818 become positive definite (median 10 crystals).
+  - With the current scale factors the recovered photons have pulls of 1.02 / 0.95 (EB) and 0.72 / 0.83 (EE).
+  - But the errors of the good photons grow (pulls 0.84 / 0.86 EB, 0.69 / 0.72 EE), so the scale factors would have to be retuned for all photons.
+- **Recommendation:** A, as an option of `MMGVertexFit` (δ_EB ≈ 2.5 mm, δ_EE ≈ 4 mm, after the scaling). Then validate on the fit (mass resolution and vtxProb of the recovered candidates) before turning it on.
+
+---
+
 ## 2026-11-23: Analysis note: methods and current results in LaTeX (separate repository)
 
 The note is in its own repository, `../BsToMuMuGammaAnalysisNote` (next to this one in the CMSSW `src/`; developed
