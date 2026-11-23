@@ -1,0 +1,18 @@
+# convert.py configuration of the clusterMinSigma validation ntuples (runNtuplizer_cfg.py on the local MINIAOD test
+# file, channels=mmg, skim=0, clusterMinSigma=0,0 and 0.25,0.40):
+#   cd analysis && python3 convert.py ../Study/test/minSigma_convert.yaml
+output: /eos/user/s/sslawins/bmmg/note_inputs/minsigma/parquet
+channels: [mmg]
+preselection: ""
+drop_columns: []
+chunk_files: 1
+workers: 2
+compression: zstd
+datasets:
+  minsigma_off: {files: /eos/user/s/sslawins/bmmg/note_inputs/minsigma/off.root, isMC: true, label: "clusterMinSigma 0,0"}
+  minsigma_on: {files: /eos/user/s/sslawins/bmmg/note_inputs/minsigma/on.root, isMC: true, label: "clusterMinSigma 0.25,0.40"}
+  data_minsigma_off: {files: /eos/user/s/sslawins/bmmg/note_inputs/minsigma/data_off.root, isMC: false, label: "2022C parking, clusterMinSigma 0,0"}
+  data_minsigma_on: {files: /eos/user/s/sslawins/bmmg/note_inputs/minsigma/data_on.root, isMC: false, label: "2022C parking, clusterMinSigma 0.25,0.40"}
+  # existing v3 data ntuples (skim: events with a candidate with a converted fit and vtxProb > 1e-3), all candidates:
+  # the photons with a degenerate covariance are there (pho_fitInputStatus 4, not fitted)
+  data_v3_sample: {files: "/eos/user/s/sslawins/bmmg_ntuples_v3/ParkingDoubleMuonLowMass1/*/*/0000/bmmg_ntuple_1[0-4]?.root", isMC: false, label: "v3 data ntuples, 50 files"}
