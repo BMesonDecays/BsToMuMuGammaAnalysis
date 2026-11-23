@@ -71,6 +71,8 @@ Entries are newest first.
 
 **Recommendation.** Enable `clusterMinSigma=0.25,0.40` in the next production. The option is off by default; nothing is changed in the existing ntuples.
 
+**Enabled by default afterwards:** `runNtuplizer_cfg.py` option `clusterMinSigma` now defaults to `0.25,0.40` (also for `runNtuplizer_legacy_cfg.py` and the CRAB tasks, which use it); `clusterMinSigma=0,0` gives the v3 behaviour. The module parameters `clusterMinSigmaEB/EE` of `radiativeAnalysis` keep the default 0.
+
 **Flag added afterwards:** `pho_clusterDegenerate` (1 / 0 / −1 if not computable), evaluated before `clusterMinSigma`. On 3000 test events: without the option, flag 1 ⇔ `pho_fitInputStatus` 4 (77 photons); with the option, the same photons keep flag 1 with status 0. It can be a BDT input, or used to scale these photons' energy error separately.
 
 ---
