@@ -33,11 +33,13 @@ Entries are newest first.
 
 ---
 
-## 2026-11-23: Analysis note (`note/`): methods and current results in LaTeX
+## 2026-11-23: Analysis note: methods and current results in LaTeX (separate repository)
 
-`note/an.tex` (33 pages; `make -C note`, pdflatex of the cvmfs TeX Live) documents the analysis on MINIAOD (AOD
-only in the two collection comparisons). Every figure and table comes from a script in `note/plots/`
-(`make_all.sh`; inputs in `note/README.md`); the numbers in the text are generated macros (`note/tables/*_macros.tex`).
+The note is in its own repository, `../BsToMuMuGammaAnalysisNote` (next to this one in the CMSSW `src/`; developed
+here in `note/` and moved with its history). `an.tex` (33 pages; `make`, pdflatex of the cvmfs TeX Live) documents
+the analysis on MINIAOD (AOD only in the two collection comparisons). Every figure and table comes from a script
+in its `plots/` (`make_all.sh`; inputs in its `README.md`), which uses this repository through `$BMMG_REPO`
+(default `../BsToMuMuGammaAnalysis`); the numbers in the text are generated macros (`tables/*_macros.tex`).
 
 **Sections.**
 1. Kinematic fit: track and photon measurement models, Jacobians and covariance projection, the Kalman and Lagrange
@@ -48,7 +50,7 @@ only in the two collection comparisons). Every figure and table comes from a scr
 5. BDT: features, feature study, tuning, sculpting.
 6. Run 3 yields and the Combine significance.
 
-**New inputs** (`note/plots/run_inputs.sh`, `/eos/user/s/sslawins/bmmg/note_inputs`):
+**New inputs** (`plots/run_inputs.sh` of the note repository, `/eos/user/s/sslawins/bmmg/note_inputs`):
 - 16 MINIAOD files of the signal MC (222708 events) ntuplized without the skim, and the AOD parents of 4 of them;
 - `MMGVertexFitExample` on the same 16 files, with the tuned photon error scales and with all scales = 1;
 - read via `xrootd-cms.infn.it`.
