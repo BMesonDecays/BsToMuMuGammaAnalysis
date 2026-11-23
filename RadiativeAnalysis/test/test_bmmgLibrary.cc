@@ -206,3 +206,60 @@ TEST_CASE("converted-photon energy-scale map", "[convscale]") {
   CHECK_THROWS(bmmg::ConversionScaleMap("does_not_exist.json"));
   for (const auto& f : {path, swapped, wrong, bad}) std::remove(f.c_str());
 }
+
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/MMGVertexFit.h"
+
+namespace {
+  // variance of cov along the unit vector e
+  double varianceAlong(const TMatrixD& cov, const double* e) {
+    double v = 0.;
+    for (int a = 0; a < 3; ++a)
+      for (int b = 0; b < 3; ++b)
+        v += e[a] * cov(a, b) * e[b];
+    return v;
+  }
+}  // namespace
+
+TEST_CASE("MMGVertexFit::applyMinimumSigma: degenerate cluster covariances", "[MMGVertexFit]") {
+  // photon direction phi = 0.7, theta = 1.2: e_phi, e_theta and the direction u
+  const double phi = 0.7, theta = 1.2;
+  const double ePhi[3] = {-std::sin(phi), std::cos(phi), 0.};
+  const double eTheta[3] = {std::cos(theta) * std::cos(phi), std::cos(theta) * std::sin(phi), -std::sin(theta)};
+  const double u[3] = {std::sin(theta) * std::cos(phi), std::sin(theta) * std::sin(phi), std::cos(theta)};
+  const double minSigma = 0.25, minVar = minSigma * minSigma;
+
+  SECTION("one crystal: zero matrix -> minSigma^2 in the plane perpendicular to the photon, nothing along it") {
+    TMatrixD cov(3, 3);
+    MMGVertexFit::applyMinimumSigma(cov, ePhi, eTheta, minSigma);
+    CHECK(varianceAlong(cov, ePhi) == Approx(minVar));
+    CHECK(varianceAlong(cov, eTheta) == Approx(minVar));
+    CHECK(varianceAlong(cov, u) == Approx(0.).margin(1e-12));
+  }
+  SECTION("one row of crystals: rank 1 -> the spread along the row is kept, the perpendicular one raised") {
+    // spread of 1 cm^2 along w = (e_phi + e_theta)/sqrt(2)
+    double w[3], n[3];
+    for (int a = 0; a < 3; ++a) {
+      w[a] = (ePhi[a] + eTheta[a]) / std::sqrt(2.);
+      n[a] = (ePhi[a] - eTheta[a]) / std::sqrt(2.);
+    }
+    TMatrixD cov(3, 3);
+    for (int a = 0; a < 3; ++a)
+      for (int b = 0; b < 3; ++b)
+        cov(a, b) = w[a] * w[b];
+    MMGVertexFit::applyMinimumSigma(cov, ePhi, eTheta, minSigma);
+    CHECK(varianceAlong(cov, w) == Approx(1.));
+    CHECK(varianceAlong(cov, n) == Approx(minVar));
+    CHECK(varianceAlong(cov, u) == Approx(0.).margin(1e-12));
+  }
+  SECTION("a regular covariance is not changed, even with variances below minSigma^2") {
+    TMatrixD cov(3, 3);
+    for (int a = 0; a < 3; ++a)
+      for (int b = 0; b < 3; ++b)
+        cov(a, b) = 0.01 * ePhi[a] * ePhi[b] + 0.02 * eTheta[a] * eTheta[b] + 0.3 * u[a] * u[b];
+    const TMatrixD before = cov;
+    MMGVertexFit::applyMinimumSigma(cov, ePhi, eTheta, minSigma);
+    for (int a = 0; a < 3; ++a)
+      for (int b = 0; b < 3; ++b)
+        CHECK(cov(a, b) == before(a, b));
+  }
+}

@@ -25,6 +25,9 @@
 #                photon (p -> p / s; conv_scale stores s, conv_* and chic stay uncorrected): 'default' (the 2022
 #                data map, data/conv_scale_2022.json, also for MC, as AN-2023/035), 'none', or a path (absolute
 #                or relative to the CMSSW search path)
+#   clusterMinSigma  minimum cluster position uncertainty [cm] for photons with a degenerate cluster covariance
+#                (one crystal or one row/column), 'EB,EE', e.g. '0.25,0.40'; default '0,0': such photons are not
+#                fitted (pho_fitInputStatus 4)
 #   maxEvents, outputFile (standard VarParsing options)
 
 import FWCore.ParameterSet.Config as cms
@@ -56,6 +59,8 @@ options.register('skimMinVtxProb', -1., VarParsing.multiplicity.singleton, VarPa
                  'vertex probability a candidate needs for the skim (< 0: any successful fit)')
 options.register('convScaleMap', 'default', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  "converted-photon energy-scale map: 'default' (2022 data map), 'none', or a JSON file")
+options.register('clusterMinSigma', '0,0', VarParsing.multiplicity.singleton, VarParsing.varType.string,
+                 "minimum cluster position uncertainty [cm] for degenerate cluster covariances, 'EB,EE'")
 options.register('verbose', 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  'print the trigger filters used for the muon matching')
 options.setDefault('outputFile', 'bmmg_ntuple.root')
@@ -146,6 +151,8 @@ process.bmmg = radiativeAnalysis.clone(
     computeTrackCompatibility=bool(options.trackCompatibility),
     onlyEventsWithCandidates=bool(options.skim),
     minCandidateVtxProb=options.skimMinVtxProb,
+    clusterMinSigmaEB=float(options.clusterMinSigma.split(',')[0]),
+    clusterMinSigmaEE=float(options.clusterMinSigma.split(',')[1]),
     conversionScaleMap={'default': 'BsToMuMuGammaAnalysis/RadiativeAnalysis/data/conv_scale_2022.json',
                         'none': ''}.get(options.convScaleMap, options.convScaleMap),
 )

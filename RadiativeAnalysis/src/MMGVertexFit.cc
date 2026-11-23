@@ -47,7 +47,68 @@ TMatrixD MMGVertexFit::clusterCovariance(const reco::Photon& photon, const EcalC
         for (int a = 0; a < 3; ++a)
             for (int b = 0; b < 3; ++b)
                 S(a, b) = scale.clusterPhi * ePhi[a] * ePhi[b] + scale.clusterTheta * eTheta[a] * eTheta[b] + u[a] * u[b];
-        return S * cov * S;
+        TMatrixD scaled = S * cov * S;
+        // covariancesXYZ returns 999.9 in every element if no crystal has a positive weight: not a measurement
+        const bool placeholder = cov(0, 0) > 999. && cov(0, 1) > 999. && cov(1, 2) > 999.;
+        if (scale.clusterMinSigma > 0. && !placeholder)
+            applyMinimumSigma(scaled, ePhi, eTheta, scale.clusterMinSigma);
+        return scaled;
+    }
+
+namespace
+    {
+        // the 2x2 covariance in the plane (e1, e2): P_ij = e_i^T V e_j
+        void projectCovariance(const TMatrixD& cov, const double* e1, const double* e2, double P[2][2])
+            {
+                const double* e[2] = {e1, e2};
+                for (int i = 0; i < 2; ++i)
+                    for (int j = 0; j < 2; ++j)
+                        {
+                            P[i][j] = 0.;
+                            for (int a = 0; a < 3; ++a)
+                                for (int b = 0; b < 3; ++b)
+                                    P[i][j] += e[i][a] * cov(a, b) * e[j][b];
+                        }
+            }
+
+        // two independent position measurements: both variances positive and the correlation not (numerically) 1
+        bool isPositiveDefinite(const double P[2][2])
+            {
+                return P[0][0] > 0. && P[1][1] > 0. && P[0][0] * P[1][1] - P[0][1] * P[1][0] > 1e-6 * P[0][0] * P[1][1];
+            }
+    }
+
+// One-crystal clusters (zero covariance) and clusters with all crystals in one row or column (rank 1, no spread
+// across the row) have no usable position uncertainty in at least one direction, although their position is as
+// good as that of larger clusters (report.md 2026-11-23, Study/ClusterCovStudy). For those, the eigenvalues of the
+// 2x2 covariance in the plane perpendicular to the photon that are below minSigma^2 are raised to it; the
+// covariance along the photon (which drops out of the fit) and regular clusters are not changed.
+void MMGVertexFit::applyMinimumSigma(TMatrixD& cov, const double* ePhi, const double* eTheta, double minSigma)
+    {
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b)
+                if (!std::isfinite(cov(a, b))) return;
+        double P[2][2];
+        projectCovariance(cov, ePhi, eTheta, P);
+        if (isPositiveDefinite(P)) return;
+        // eigen-decomposition of the symmetric 2x2 matrix
+        const double tr = P[0][0] + P[1][1], diff = P[0][0] - P[1][1];
+        const double root = std::sqrt(diff * diff + 4. * P[0][1] * P[0][1]);
+        const double lambda[2] = {0.5 * (tr + root), 0.5 * (tr - root)};
+        const double angle = 0.5 * std::atan2(2. * P[0][1], diff);   // eigenvector of lambda[0]
+        const double v[2][2] = {{std::cos(angle), std::sin(angle)}, {-std::sin(angle), std::cos(angle)}};
+        const double minVar = minSigma * minSigma;
+        for (int k = 0; k < 2; ++k)
+            {
+                if (lambda[k] >= minVar) continue;
+                // eigenvector in 3D, w = v_k0 e_phi + v_k1 e_theta; add (minVar - lambda_k) w w^T
+                double w[3];
+                for (int a = 0; a < 3; ++a) w[a] = v[k][0] * ePhi[a] + v[k][1] * eTheta[a];
+                const double add = minVar - std::max(lambda[k], 0.);
+                for (int a = 0; a < 3; ++a)
+                    for (int b = 0; b < 3; ++b)
+                        cov(a, b) += add * w[a] * w[b];
+            }
     }
 
 bool MMGVertexFit::hasClusterHits(const reco::Photon& photon)
@@ -70,17 +131,11 @@ MMGVertexFit::PhotonInputStatus MMGVertexFit::photonInputStatus(const reco::Phot
             for (int b = 0; b < 3; ++b)
                 if (!std::isfinite(cov(a, b))) return kBadCovariance;
         const double phi = photon.phi(), theta = photon.theta();
-        const double e[2][3] = {{-std::sin(phi), std::cos(phi), 0.},
-                                {std::cos(theta) * std::cos(phi), std::cos(theta) * std::sin(phi), -std::sin(theta)}};
-        double P[2][2] = {{0., 0.}, {0., 0.}};
-        for (int i = 0; i < 2; ++i)
-            for (int j = 0; j < 2; ++j)
-                for (int a = 0; a < 3; ++a)
-                    for (int b = 0; b < 3; ++b)
-                        P[i][j] += e[i][a] * cov(a, b) * e[j][b];
-        // both variances positive and the correlation not (numerically) 1
-        if (!(P[0][0] > 0.) || !(P[1][1] > 0.) || P[0][0] * P[1][1] - P[0][1] * P[1][0] <= 1e-6 * P[0][0] * P[1][1])
-            return kBadCovariance;
+        const double ePhi[3] = {-std::sin(phi), std::cos(phi), 0.};
+        const double eTheta[3] = {std::cos(theta) * std::cos(phi), std::cos(theta) * std::sin(phi), -std::sin(theta)};
+        double P[2][2];
+        projectCovariance(cov, ePhi, eTheta, P);
+        if (!isPositiveDefinite(P)) return kBadCovariance;
         return kPhotonOK;
     }
 

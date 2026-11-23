@@ -155,9 +155,9 @@ RadiativeAnalysis::RadiativeAnalysis(const edm::ParameterSet& cfg)
       ttBuilderToken_(esConsumes(edm::ESInputTag("", "TransientTrackBuilder"))),
       lazyToolsTokens_(consumesCollector()),
       mmgVertexFit_({cfg.getParameter<double>("clusterCovScalePhiEB"), cfg.getParameter<double>("clusterCovScaleThetaEB"),
-                     cfg.getParameter<double>("energyErrorScaleEB")},
+                     cfg.getParameter<double>("energyErrorScaleEB"), cfg.getParameter<double>("clusterMinSigmaEB")},
                     {cfg.getParameter<double>("clusterCovScalePhiEE"), cfg.getParameter<double>("clusterCovScaleThetaEE"),
-                     cfg.getParameter<double>("energyErrorScaleEE")}),
+                     cfg.getParameter<double>("energyErrorScaleEE"), cfg.getParameter<double>("clusterMinSigmaEE")}),
       triggerMatcher_(cfg.getParameter<std::vector<std::string>>("triggerPaths"),
                       cfg.getParameter<std::string>("hltProcess"),
                       cfg.getParameter<double>("triggerMatchDeltaR")),
@@ -569,6 +569,11 @@ void RadiativeAnalysis::fillDescriptions(edm::ConfigurationDescriptions& descrip
   desc.add<double>("clusterCovScalePhiEE", 0.20);
   desc.add<double>("clusterCovScaleThetaEE", 0.24);
   desc.add<double>("energyErrorScaleEE", 1.3);
+  // minimum cluster position uncertainty [cm] (after the scaling) for photons whose cluster covariance is degenerate
+  // (one crystal, or crystals in one row/column); 0: such photons are not used in the fit (pho_fitInputStatus 4).
+  // Study/ClusterCovStudy (report.md 2026-11-23): 0.25 (EB) and 0.40 (EE) give cluster pulls of about 1.
+  desc.add<double>("clusterMinSigmaEB", 0.);
+  desc.add<double>("clusterMinSigmaEE", 0.);
   descriptions.add("radiativeAnalysis", desc);
 }
 

@@ -75,15 +75,24 @@ class MMGVertexFit
             double clusterPhi = 1.;
             double clusterTheta = 1.;
             double energy = 1.;
+            // minimum position uncertainty [cm] in the plane perpendicular to the photon, applied (after the
+            // scaling) only to clusters whose covariance in that plane is degenerate: one crystal (zero matrix) or
+            // crystals in one row/column (rank 1). The eigenvalues of the 2x2 covariance below clusterMinSigma^2
+            // are raised to it. 0: off, such photons are not used (kBadCovariance).
+            double clusterMinSigma = 0.;
         };
 
         // ebScale, eeScale: scale factors for barrel and endcap photons
-        MMGVertexFit(ErrorScale ebScale = {1., 1., 1.}, ErrorScale eeScale = {1., 1., 1.})
-            : ebScale_(ebScale), eeScale_(eeScale) {}
+        MMGVertexFit(ErrorScale ebScale, ErrorScale eeScale) : ebScale_(ebScale), eeScale_(eeScale) {}
+        MMGVertexFit() = default;   // no scaling, no minimum uncertainty
 
         // cluster position covariance used in the fit: V' = S V S with
-        // S = s_phi e_phi e_phi^T + s_theta e_theta e_theta^T + u u^T, u the photon direction
+        // S = s_phi e_phi e_phi^T + s_theta e_theta e_theta^T + u u^T, u the photon direction;
+        // with clusterMinSigma > 0 a degenerate V' gets the minimum uncertainty in the plane perpendicular to u
         TMatrixD clusterCovariance(const reco::Photon& photon, const EcalClusterLazyTools& lazyTools) const;
+
+        // raises the eigenvalues of a degenerate covariance in the plane (ePhi, eTheta) to minSigma^2 (see ErrorScale)
+        static void applyMinimumSigma(TMatrixD& cov, const double* ePhi, const double* eTheta, double minSigma);
 
         // false if the supercluster has no rechits, so its covariance cannot be computed;
         // happens in MiniAOD for photons that fail the reducedEgamma selection
