@@ -69,7 +69,9 @@ Entries are newest first.
 
 **Conclusion.** The option recovers about 6% of the signal (14% in the endcaps) for at most 2% more background, with a correct vertex error model but worse mass resolution. The gain after the BDT and the mass fit is probably smaller than 5%.
 
-**Recommendation.** Enable `clusterMinSigma=0.25,0.40` in the next production. Also store a flag for these photons (e.g. `pho_clusterDegenerate`), so the BDT can use their worse energy resolution and the energy error can be scaled separately for them. The option is off by default; nothing is changed in the existing ntuples.
+**Recommendation.** Enable `clusterMinSigma=0.25,0.40` in the next production. The option is off by default; nothing is changed in the existing ntuples.
+
+**Flag added afterwards:** `pho_clusterDegenerate` (1 / 0 / −1 if not computable), evaluated before `clusterMinSigma`. On 3000 test events: without the option, flag 1 ⇔ `pho_fitInputStatus` 4 (77 photons); with the option, the same photons keep flag 1 with status 0. It can be a BDT input, or used to scale these photons' energy error separately.
 
 ---
 
