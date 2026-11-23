@@ -33,6 +33,55 @@ Entries are newest first.
 
 ---
 
+## 2026-11-23: Analysis note (`note/`): methods and current results in LaTeX
+
+`note/an.tex` (33 pages; `make -C note`, pdflatex of the cvmfs TeX Live) documents the analysis on MINIAOD (AOD
+only in the two collection comparisons). Every figure and table comes from a script in `note/plots/`
+(`make_all.sh`; inputs in `note/README.md`); the numbers in the text are generated macros (`note/tables/*_macros.tex`).
+
+**Sections.**
+1. Kinematic fit: track and photon measurement models, Jacobians and covariance projection, the Kalman and Lagrange
+   stages, error scaling, convergence, mass/vertex improvement, vertex probability.
+2. Preselection with cut flows.
+3. ECAL photons: collections and resolution (TProfiles, binned core widths).
+4. Converted photons: e⁺e⁻ refit, data-driven energy scale, resolution, MINIAOD vs AOD.
+5. BDT: features, feature study, tuning, sculpting.
+6. Run 3 yields and the Combine significance.
+
+**New inputs** (`note/plots/run_inputs.sh`, `/eos/user/s/sslawins/bmmg/note_inputs`):
+- 16 MINIAOD files of the signal MC (222708 events) ntuplized without the skim, and the AOD parents of 4 of them;
+- `MMGVertexFitExample` on the same 16 files, with the tuned photon error scales and with all scales = 1;
+- read via `xrootd-cms.infn.it`.
+
+**New results:**
+
+- **Fit convergence (gen-matched, unskimmed MINIAOD):**
+  - mmg: 90.3% overall, 93.2% in the barrel and 83.6% in the endcaps.
+  - 2639 of the 3242 failures are a photon cluster covariance that is not positive definite (`pho_fitInputStatus` 4), more often in the endcaps; 98.1% of the candidates with a usable photon converge.
+  - mmcg: 98.8% converge.
+  - 18.9% of the converged gen-matched mmg candidates have vtxProb ≤ 1e-3.
+- **Photon error scales on slimmedPhotons:**
+  - With the scaling (tuned on gedPhotons), the cluster pull core widths are 1.00 / 0.98 (0.18 / 0.19 unscaled) and the energy pull width is 1.02 (1.24 unscaled).
+  - The energy pull mean is +0.3 to +0.5.
+  - Vertex pulls 1.11–1.14, mass pull 1.14.
+  - On all gen-matched candidates of the v3 tables the pulls are wider: vertex ≈ 1.3, mass 1.17, ct 1.23.
+- **Mass:**
+  - core σ(m − m_gen) before / after the fit: barrel 84 / 70 MeV, endcaps 165 / 145 MeV;
+  - tails above 100 MeV: 45% → 37%.
+- **Photon direction:** the fit improves the η resolution in the barrel from 0.0051 to 0.0019 (s68).
+- **Photon pt resolution:** core 2–3% in the barrel and 4–7% in the endcaps above 10 GeV. Below 10 GeV the response is biased by the slimmedPhotons threshold.
+- **Conversions:**
+  - the data-driven scale map brings the MC peak from 0.98 to 1.00 in the barrel (forward: 0.90 → 0.98–0.99);
+  - core resolution 2–3% (barrel) and about 10% (forward);
+  - `run_conv_scale.sh` reproduces `conv_scale_2022.json` exactly. The fit plots on EOS (`results/conv_scale`) are from an earlier, coarser run.
+- **BDT mass sculpting** (inner/adjacent ratio at 1e-2 / 1e-3 / 3e-4):
+  - mmg 0.93 / 1.01 / 1.00;
+  - mmcg 0.92 / 0.56 / 0.30, i.e. below 1, the BDT disfavours the masses next to the window.
+
+**Open:** mmcg sculpting ratios below 1 at tight cuts (to be understood); the photon-covariance failures in MINIAOD (7.9% of gen-matched mmg candidates).
+
+---
+
 ## 2026-11-23: mmcg in AOD vs MINIAOD on the same new-MC events; pileup explains the legacy excess
 
 Follow-up of the entry below (legacy mmcg 3.9× the new MC above 4 GeV). The 4 MINIAOD files of the new B_s → μμγ MC
