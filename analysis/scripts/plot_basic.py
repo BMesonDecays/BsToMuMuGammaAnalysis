@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Cut flow and basic plots: signal MC vs data sidebands (shapes), blinded data mass distribution.
 
-    python3 scripts/plot_basic.py config/analysis.yaml
+    python3 scripts/plot_basic.py config/analysis.yaml [--correlations [VAR ...]]
+
+--correlations: also a grid of the correlations of every pair of variables (plots/correlations.pdf; signal MC
+below the diagonal, data sidebands above, 1D distributions on the diagonal, plotting.plot_correlations). Without
+variable names: the BDT features of the configuration. Ranges from the plots block where a variable is in it.
 """
 import argparse
 import os
@@ -14,6 +18,9 @@ from bmmg_ana import config, io, plotting, selection  # noqa: E402
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('config')
+    ap.add_argument('--correlations', nargs='*', metavar='VAR',
+                    help='correlation grid of these variables (default with no names: the BDT features)')
+    ap.add_argument('--corr-bins', type=int, default=40, help='bins per axis of the correlation plots')
     args = ap.parse_args()
     cfg = config.load_config(args.config)
     out = os.path.join(cfg['output'], 'plots')
@@ -34,6 +41,10 @@ def main():
         print('\n=== cut flow, %s\n%s' % (name, cf.to_string(float_format=lambda x: '%.4g' % x)))
         cf.to_csv(os.path.join(out, 'cutflow_%s.csv' % name))
 
+    corr_vars = None
+    if args.correlations is not None:
+        corr_vars = args.correlations or list(cfg.get('bdt', {}).get('features', []))
+        cols += [v for v in corr_vars if v not in cols]
     samples = config.load_samples(cfg, columns=cols, which=('signal', 'data', 'background'))
     sig, bkg, data = samples['signal'], samples['background'], samples['data']
     print('\nafter the preselection: signal %d, data outside the blind window %d candidates (%d in the sidebands)'
@@ -51,6 +62,18 @@ def main():
     plotting.data_vs_mc(data[mcol], mc, mcol, bins, (lo, hi), os.path.join(out, 'data_mass_blinded.png'),
                         xlabel='m(μμγ) [GeV]', blind=cfg['mass']['blind'],
                         lumi=cfg['lumi_pb'] / 1000. if cfg.get('lumi_pb') else None)
+    if corr_vars:
+        missing = [v for v in corr_vars if v not in sig.columns or v not in bkg.columns]
+        if missing:
+            print('correlations: skipping %s (not columns)' % ', '.join(missing))
+        corr_vars = [v for v in corr_vars if v not in missing]
+        ranges = {v: (lo, hi) for v, (_, lo, hi) in plot_vars.items() if v in corr_vars}
+        path = os.path.join(out, 'correlations.pdf')
+        plotting.plot_correlations({'signal MC': (sig, sig['weight']), 'data sidebands': (bkg, None)}, corr_vars,
+                                   path, ranges=ranges, bins=args.corr_bins,
+                                   title='%s: %d variables after the preselection (below the diagonal: signal MC, '
+                                         'above: data sidebands)' % (cfg['channel'], len(corr_vars)))
+        print('correlations of %d variables: %s' % (len(corr_vars), path))
     print('plots in %s' % out)
 
 
