@@ -40,7 +40,7 @@ python3 convert.py config/convert.yaml --datasets Parking2022C_0 --workers 8
 
 # 3. analyse
 python3 scripts/plot_basic.py config/analysis.yaml        # cut flows, shapes, blinded mass
-python3 scripts/plot_basic.py config/analysis.yaml --correlations [VAR ...]   # + correlation grid (default: BDT features)
+python3 scripts/plot_basic.py config/analysis.yaml --correlations [VAR ...]   # + correlation grid (default: the plots block)
 python3 scripts/train_bdt.py  config/analysis.yaml        # k-fold BDT, ROC, overtraining, importance
 python3 scripts/train_mlp.py  config/analysis.yaml        # k-fold MLP (TensorFlow, GPU): ROC, overtraining, importance, loss curves
 python3 scripts/scan_wp.py    config/analysis.yaml        # S, B and figures of merit vs BDT threshold

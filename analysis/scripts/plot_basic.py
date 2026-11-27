@@ -5,7 +5,8 @@
 
 --correlations: also a grid of the correlations of every pair of variables (plots/correlations.pdf; signal MC
 below the diagonal, data sidebands above, 1D distributions on the diagonal, plotting.plot_correlations). Without
-variable names: the BDT features of the configuration. Ranges from the plots block where a variable is in it.
+variable names: the variables of the plots block of the configuration, with its ranges (variables given by name
+that are not in the plots block use the quantiles of the data).
 """
 import argparse
 import os
@@ -19,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('config')
     ap.add_argument('--correlations', nargs='*', metavar='VAR',
-                    help='correlation grid of these variables (default with no names: the BDT features)')
+                    help='correlation grid of these variables (default with no names: the plots block)')
     ap.add_argument('--corr-bins', type=int, default=40, help='bins per axis of the correlation plots')
     args = ap.parse_args()
     cfg = config.load_config(args.config)
@@ -43,7 +44,7 @@ def main():
 
     corr_vars = None
     if args.correlations is not None:
-        corr_vars = args.correlations or list(cfg.get('bdt', {}).get('features', []))
+        corr_vars = args.correlations or list(plot_vars)
         cols += [v for v in corr_vars if v not in cols]
     samples = config.load_samples(cfg, columns=cols, which=('signal', 'data', 'background'))
     sig, bkg, data = samples['signal'], samples['background'], samples['data']
