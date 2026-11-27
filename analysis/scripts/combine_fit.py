@@ -17,7 +17,8 @@ Input: <output>/mmg_mass_hists.root and yields.csv of scripts/combine_hists.py. 
     the data are never used, Combine generates Asimov data from the model (-t -1);
   - combine -M Significance -t -1 --expectSignal 1   (expected significance for B = the assumed BR)
     combine -M AsymptoticLimits --run blind           (expected upper limit on r = BR / assumed BR)
-Output: <output>/combine/results.csv, fits/*.png, significance_vs_cut.png, logs/.
+Output: <output>/combine/results.csv, fits/*.png (sig_, bkg_: the fits; model_: signal and background models
+normalised to Run 3 and their sum), significance_vs_cut.png, logs/.
 """
 import argparse
 import csv
@@ -202,6 +203,69 @@ class Fitter:
         c.SaveAs(path)
         c.Close()
 
+    def plot_model(self, m, sig, bkg, s_full, b_full, s_win, b_win, path, title):
+        """The signal and background models normalised to their Run 3 yields in the fit range, and their sum, with
+        the signal window and the expected numbers of events. Logarithmic y axis when the signal peak is below 5%
+        of the background (loose BDT cuts), linear otherwise."""
+        R = self.R
+        ns = R.RooRealVar('n_sig_plot', '', s_full)
+        nb = R.RooRealVar('n_bkg_plot', '', b_full)
+        model = R.RooAddPdf('model_plot', 'signal + background', R.RooArgList(sig, bkg), R.RooArgList(ns, nb))
+        nset = R.RooArgSet(m)
+        width = (self.hi - self.lo) / self.nbins
+        # peak heights per bin, for the axis range
+        m.setVal(sig.getVariables().find('sig_mean').getVal())
+        s_peak = s_full * sig.getVal(nset) * width
+        b_vals = []
+        for x in (self.lo, self.hi, m.getVal()):
+            m.setVal(x)
+            b_vals.append(b_full * bkg.getVal(nset) * width)
+        logy = s_peak < 0.05 * max(b_vals)
+        c = R.TCanvas('c', '', 800, 600)
+        c.SetLeftMargin(0.13)
+        c.SetLogy(logy)
+        fr = m.frame(R.RooFit.Title(title))
+        norm = R.RooFit.Normalization(s_full + b_full, R.RooAbsReal.NumEvent)
+        model.plotOn(fr, norm, R.RooFit.LineColor(R.kBlack), R.RooFit.LineWidth(3), R.RooFit.Name('sum'))
+        model.plotOn(fr, norm, R.RooFit.Components('bkg'), R.RooFit.LineColor(R.kBlue), R.RooFit.LineStyle(2),
+                     R.RooFit.Name('bkgc'))
+        model.plotOn(fr, norm, R.RooFit.Components('sig'), R.RooFit.LineColor(R.kRed), R.RooFit.Name('sigc'))
+        ymax = max(b_vals) + s_peak
+        if logy:
+            fr.SetMinimum(max(0.02 * s_peak, 1e-3))
+            fr.SetMaximum(3e3 * ymax)
+        else:
+            fr.SetMinimum(0.)
+            fr.SetMaximum(1.45 * ymax)
+        fr.GetYaxis().SetTitle('expected events / %.3f GeV' % width)
+        fr.GetYaxis().SetTitleOffset(1.3)
+        fr.Draw()
+        box = R.TBox(self.window[0], fr.GetMinimum(), self.window[1], fr.GetMaximum())
+        box.SetFillColorAlpha(R.kOrange, 0.15)
+        box.Draw()
+        fr.Draw('same')
+        leg = R.TLegend(0.15, 0.72, 0.45, 0.88)
+        leg.SetBorderSize(0)
+        leg.SetFillStyle(0)
+        leg.AddEntry(fr.findObject('sum'), 'signal + background', 'l')
+        leg.AddEntry(fr.findObject('sigc'), 'signal', 'l')
+        leg.AddEntry(fr.findObject('bkgc'), 'background', 'l')
+        leg.AddEntry(box, 'signal window', 'f')
+        leg.Draw()
+        txt = R.TPaveText(0.50, 0.66, 0.88, 0.88, 'NDC')
+        txt.SetBorderSize(0)
+        txt.SetFillStyle(0)
+        txt.SetTextAlign(12)
+        txt.SetTextSize(0.031)
+        fmt = lambda v: '%.0f' % v if v >= 1000 else '%.1f' % v  # noqa: E731
+        txt.AddText('signal: %s events (%s in the window)' % (fmt(s_full), fmt(s_win)))
+        txt.AddText('signal window: [%.2f, %.2f] GeV' % self.window)
+        txt.AddText('background in the window: %s' % fmt(b_win))
+        txt.AddText('S/#sqrt{B} in the window: %.2f' % (s_win / math.sqrt(b_win) if b_win > 0 else float('nan')))
+        txt.Draw()
+        c.SaveAs(path)
+        c.Close()
+
     def workspace(self, path, m, sig, bkg, b_full):
         R = self.R
         w = R.RooWorkspace('w', 'w')
@@ -317,6 +381,9 @@ def main():
         fitter.plot(m, sigdh, sig, os.path.join(work, 'fits', 'sig_%s.png' % name), 'signal MC, BDT > %g' % cut)
         fitter.plot_background(m, hsb, bkg, binfo['n_full'], os.path.join(work, 'fits', 'bkg_%s.png' % name),
                                'data sidebands (2022, unscaled), BDT > %g' % cut)
+        fitter.plot_model(m, sig, bkg, s_full, b_full, s_win, b_win, os.path.join(work, 'fits', 'model_%s.png' % name),
+                          'expected in Run 3 (%.0f fb^{-1}), %s, BDT > %g'
+                          % (cc['lumi']['target_recorded_pb'] / 1000., cfg['channel'], cut))
         ws = os.path.join(work, 'ws', 'ws_%s.root' % name)
         fitter.workspace(ws, m, sig, bkg, b_full)
         card = os.path.join(work, 'cards', 'card_%s.txt' % name)
