@@ -26,6 +26,9 @@ namespace bmmg {
     double maxPrefitMass = 7.0;
     double massHypothesis = pdg::bsMass;   // used for ct
     bool computeTrackCompatibility = true;
+    //fits of (mu mu gamma), (mu mu gamma gamma): constrain a resonant dimuon (J/psi, psi(2S), phi)
+    // to its PDG mass before the B fit; false: the muons always enter the B fit unconstrained
+    bool dimuonMassConstraint = false;
     double isolationCone = 0.3;          // daughter isolation (BCandidate::daughterIso)
     double isolationMinChargedPt = 0.5;
     bool mmcgPointingInVertexFit = false;   // mmcg: MMGVertexFit::fitParticlesPointing instead of fitParticles

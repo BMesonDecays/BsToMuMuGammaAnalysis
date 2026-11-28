@@ -14,6 +14,7 @@
 #include "RecoVertex/KinematicFit/interface/PointingKinematicConstraint.h"
 #include "RecoVertex/KinematicFit/interface/KinematicParticleVertexFitter.h"
 #include "RecoVertex/KinematicFit/interface/KinematicParticleFitter.h"
+#include "RecoVertex/KinematicFit/interface/TwoTrackMassKinematicConstraint.h"
 #include "RecoVertex/KinematicFitPrimitives/interface/KinematicTree.h"
 #include "RecoVertex/VertexPrimitives/interface/VertexException.h"
 #include "DataFormats/VertexReco/interface/Vertex.h"
@@ -168,6 +169,40 @@ RefCountedKinematicParticle MMGVertexFit::scaledParticle(const RefCountedKinemat
         return VirtualKinematicParticleFactory().particle(scaled, chi2, ndof, RefCountedKinematicParticle());
     }
 
+// one global fit (Lagrange multipliers): common vertex and mass constraint at the same time.
+// The constraint is exact: the natural widths of J/psi and psi(2S) are negligible compared to the
+// dimuon mass resolution; for the phi (4.25 MeV) this is an approximation.
+std::optional<RefCountedKinematicTree> MMGVertexFit::massConstrainedDimuonTree(const RefCountedKinematicParticle& mu1,
+    const RefCountedKinematicParticle& mu2, double mass)
+    {
+        try
+        {
+            ParticleMass constraintMass(mass);
+            TwoTrackMassKinematicConstraint massConstraint(constraintMass);
+            KinematicConstrainedVertexFitter fitter;
+            RefCountedKinematicTree tree = fitter.fit(std::vector<RefCountedKinematicParticle>{mu1, mu2}, &massConstraint);
+            if (!tree || !tree->isValid()) return std::nullopt;
+            tree->movePointerToTheTop();
+            if (!tree->currentDecayVertex()->vertexIsValid()) return std::nullopt;
+            return tree;
+        }
+        catch (const VertexException&)
+        {
+            return std::nullopt;
+        }
+    }
+
+double MMGVertexFit::constraintMass(int resonance)
+    {
+        switch (resonance)
+        {
+            case bmmg::kJpsi:  return bmmg::pdg::jpsiMass;
+            case bmmg::kPsi2S: return bmmg::pdg::psi2SMass;
+            case bmmg::kPhi:   return bmmg::pdg::phiMass;
+            default:           return -1.;   // non-resonant: no constraint mass
+        }
+    }
+
 std::optional<MMGVertexFit::PhotonParticle> MMGVertexFit::photonParticle(const reco::Photon& photon,
     const EcalClusterLazyTools& lazyTools, const TransientTrackBuilder* TTBuilder, const GlobalPoint& expansionPoint) const
     {
@@ -249,7 +284,7 @@ std::optional<MMGVertexFit::Result> MMGVertexFit::resultFromTree(RefCountedKinem
         result.vertex = tree->currentDecayVertex();
         if (!result.vertex->vertexIsValid()) return std::nullopt;
 
-        // the constraint fit can diverge and still return a valid tree: such fits (non-finite chi2,
+        // the constrained fit can diverge and still return a valid tree: such fits (non-finite chi2,
         // non-positive or absurd mass or momentum) are treated as failed
         const double fitMass = result.particle->currentState().mass();
         const double fitP = result.particle->currentState().globalMomentum().mag();
@@ -315,10 +350,11 @@ std::optional<MMGVertexFit::Result> MMGVertexFit::fitCandidate(const RefCountedK
     const EcalClusterLazyTools& lazyTools,
     const TransientTrackBuilder* TTBuilder,
     const GlobalPoint& pv,
-    const std::optional<GlobalPoint>& expansionPoint) const
+    const std::optional<GlobalPoint>& expansionPoint,
+    int resonance) const
     {
         return fitCandidate(mu1, mu2, std::vector<const reco::Photon*>{&photon}, lazyTools, TTBuilder, pv,
-                            expansionPoint);
+                            expansionPoint, resonance);
     }
 
 std::optional<MMGVertexFit::Result> MMGVertexFit::fitCandidate(const RefCountedKinematicParticle& mu1,
@@ -327,9 +363,31 @@ std::optional<MMGVertexFit::Result> MMGVertexFit::fitCandidate(const RefCountedK
     const EcalClusterLazyTools& lazyTools,
     const TransientTrackBuilder* TTBuilder,
     const GlobalPoint& pv,
-    const std::optional<GlobalPoint>& expansionPoint) const
+    const std::optional<GlobalPoint>& expansionPoint,
+    int resonance) const
     {
-        std::vector<RefCountedKinematicParticle> particles{mu1, mu2};
+        // resonant dimuon: the mass-constrained dimuon replaces the two muons in the B fit. FinalTreeBuilder
+        // attaches the dimuon tree below the B, so Result::daughters stay mu1, mu2, photons...
+        std::vector<RefCountedKinematicParticle> particles;
+        std::optional<RefCountedKinematicTree> dimuonTree;   // kept alive until the B fit is done
+        double dimuonChi2 = -1., dimuonNdof = -1.;
+        if (resonance != bmmg::kNonResonant)
+        {
+            const double mass = constraintMass(resonance);
+            dimuonTree = massConstrainedDimuonTree(mu1, mu2, mass);
+            if (!dimuonTree.has_value()) return std::nullopt;
+            RefCountedKinematicTree tree = dimuonTree.value();
+            tree->movePointerToTheTop();
+            dimuonChi2 = tree->currentDecayVertex()->chiSquared();
+            dimuonNdof = tree->currentDecayVertex()->degreesOfFreedom();
+            particles.push_back(tree->currentParticle());
+        }
+        else
+        {
+            particles.push_back(mu1);
+            particles.push_back(mu2);
+        }
+
         std::vector<PhotonParticle> photonParticles;
         for (const reco::Photon* pho : photons)
         {
@@ -340,6 +398,12 @@ std::optional<MMGVertexFit::Result> MMGVertexFit::fitCandidate(const RefCountedK
         }
         auto result = fitParticles(particles, pv);
         if (!result) return std::nullopt;
+        if (dimuonTree.has_value())
+        {
+            result->dimuonMassConstrained = true;
+            result->dimuonChi2 = dimuonChi2;
+            result->dimuonNdof = dimuonNdof;
+        }
         for (auto& pp : photonParticles)
         {
             result->fitPhotons.push_back(std::move(pp.photon));

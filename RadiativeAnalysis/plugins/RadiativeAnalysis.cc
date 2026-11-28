@@ -220,6 +220,7 @@ RadiativeAnalysis::RadiativeAnalysis(const edm::ParameterSet& cfg)
     candidateConfig_.minPrefitMass = cfg.getParameter<double>("minPrefitMass");
     candidateConfig_.maxPrefitMass = cfg.getParameter<double>("maxPrefitMass");
     candidateConfig_.computeTrackCompatibility = cfg.getParameter<bool>("computeTrackCompatibility");
+    candidateConfig_.dimuonMassConstraint = cfg.getParameter<bool>("dimuonMassConstraint");
     candidateConfig_.isolationCone = cfg.getParameter<double>("isolationCone");
     candidateConfig_.isolationMinChargedPt = cfg.getParameter<double>("isolationMinChargedPt");
     candidateConfig_.mmcgPointingInVertexFit = cfg.getParameter<bool>("mmcgPointingInVertexFit");
@@ -538,6 +539,8 @@ void RadiativeAnalysis::fillDescriptions(edm::ConfigurationDescriptions& descrip
   desc.add<double>("minPrefitMass", 4.0);   // pre-fit B mass window (photon channels)
   desc.add<double>("maxPrefitMass", 7.0);
   desc.add<bool>("computeTrackCompatibility", true);
+  // mu mu gamma and mu mu gamma gamma fits: PDG mass constraint on resonant dimuons (J/psi, psi(2S), phi)
+  desc.add<bool>("dimuonMassConstraint", false);
   // isolation of the candidate daughters without the B products (<p>mu1IsoCh, ...): cone, minimal pt of the PV
   // tracks and of the PF photons / neutral hadrons; AOD inputs (MiniAOD: packedCandidates, pat::Photon footprints)
   desc.add<double>("isolationCone", 0.3);

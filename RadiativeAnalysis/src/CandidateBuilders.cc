@@ -129,6 +129,11 @@ namespace bmmg {
       std::map<std::pair<int, int>, float> compatibilityCache_;   // (dimuon, pv) -> max track compatibility
     };
 
+    // resonance flag passed to MMGVertexFit::fitCandidate: kNonResonant disables the dimuon mass constraint
+    int fitResonance(const DimuonCandidate& dimu, const CandidateConfig& config) {
+      return config.dimuonMassConstraint ? dimu.resonance : kNonResonant;
+    }
+
     BCandidate startCandidate(int idimu, const DimuonCandidate& dimu) {
       BCandidate c;
       c.dimuon = idimu;
@@ -173,7 +178,7 @@ namespace bmmg {
         if (muonParticles(muons, dimu))
           // pointing constraint to the chosen PV; photon initial state at the dimuon vertex, consistent with pho
           c.fit = fitter.fitCandidate(*muons[dimu.mu1].kinParticle, *muons[dimu.mu2].kinParticle, *pho, lazyTools,
-                                      &ttBuilder, finisher.pvPoint(c), dimu.vtx);
+                                      &ttBuilder, finisher.pvPoint(c), dimu.vtx, fitResonance(dimu, config));
         finisher.observables(c, {}, {{pho->p4(), &photons[ip].footprint}});
         candidates.push_back(std::move(c));
       }
@@ -246,7 +251,8 @@ namespace bmmg {
           // pointing constraint to the chosen PV; photon initial states at the dimuon vertex, consistent with p1, p2
           if (muonParticles(muons, dimu))
             c.fit = fitter.fitCandidate(*muons[dimu.mu1].kinParticle, *muons[dimu.mu2].kinParticle,
-                                        {p1.get(), p2.get()}, lazyTools, &ttBuilder, finisher.pvPoint(c), dimu.vtx);
+                                        {p1.get(), p2.get()}, lazyTools, &ttBuilder, finisher.pvPoint(c), dimu.vtx,
+                                        fitResonance(dimu, config));
           finisher.observables(c, {}, {{p1->p4(), &photons[i1].footprint}, {p2->p4(), &photons[i2].footprint}});
           candidates.push_back(std::move(c));
         }

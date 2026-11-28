@@ -10,6 +10,7 @@
 #include "RecoVertex/KinematicFitPrimitives/interface/RefCountedKinematicParticle.h"
 #include "RecoVertex/KinematicFitPrimitives/interface/RefCountedKinematicVertex.h"
 #include "RecoVertex/KinematicFitPrimitives/interface/RefCountedKinematicTree.h"
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/Constants.h"
 #include "TMatrixD.h"
 
 #include <memory>
@@ -42,6 +43,14 @@ class MMGVertexFit
             RefCountedKinematicParticle particle;               // B candidate after the pointing constraint
             RefCountedKinematicVertex vertex;                   // B decay vertex
             std::vector<RefCountedKinematicParticle> daughters; // fitted mu1, mu2, photon (in this order)
+
+            // dimuon mass constraint (fitCandidate with a resonant dimuon: J/psi, psi(2S), phi): the muons are
+            // first fitted to a common vertex with the PDG mass constraint (one global fit), and the resulting
+            // dimuon particle enters the B fit in place of the two muons. The dimuon tree is attached below
+            // the B, so daughters are still mu1, mu2, photons. vertexOnlyChi2/Ndof and the vertex chi2 do not
+            // include the dimuon fit, whose chi2 (vertex + mass constraint) and ndof are given here.
+            bool dimuonMassConstrained = false;
+            double dimuonChi2 = -1., dimuonNdof = -1.;
 
             // angle [rad] between the fitted B momentum and SV - PV after the pointing constraint:
             // ~0 if the constraint is satisfied. The CMSSW parent fitter can return a tree that does not
@@ -122,6 +131,15 @@ class MMGVertexFit
         // accordingly (relative momentum errors unchanged), position, mass, chi2 and ndof are kept
         static RefCountedKinematicParticle scaledParticle(const RefCountedKinematicParticle& particle, double factor);
 
+        // dimuon from a resonance: vertex fit of the two muons with a mass constraint to the given mass;
+        // returns the tree with the dimuon particle on top and the refitted muons (empty if the fit fails)
+        static std::optional<RefCountedKinematicTree> massConstrainedDimuonTree(const RefCountedKinematicParticle& mu1,
+            const RefCountedKinematicParticle& mu2, double mass);
+
+        // PDG mass used in the dimuon mass constraint for a dimuon resonance flag (DimuonResonance):
+        // J/psi, psi(2S) or phi; -1 for a non-resonant dimuon (not constrained)
+        static double constraintMass(int resonance);
+
         // photon measured by its ECAL cluster; the photon copy and the covariance the particle points to
         // are returned together with it and must be kept alive (see Result::fitPhotons)
         struct PhotonParticle
@@ -154,14 +172,18 @@ class MMGVertexFit
         // expansionPoint: start of the photon initial state (see photonParticle), pv if not given; it should be
         // the photon production vertex assumed for the photon momentum, so that the initial photon line passes
         // through the cluster.
-        // Returns nothing if the photon has no cluster hits or if the fit fails or diverges.
+        // resonance: dimuon resonance flag (DimuonResonance); for any value other than kNonResonant the dimuon is
+        // mass-constrained to the PDG mass before the B fit (see Result::dimuonMassConstrained).
+        // Returns nothing if the photon has no cluster hits or if the fit fails or diverges (also the
+        // constrained dimuon fit: there is no fallback to the unconstrained fit).
         std::optional<Result> fitCandidate(const RefCountedKinematicParticle& mu1,
             const RefCountedKinematicParticle& mu2,
             const reco::Photon& photon,
             const EcalClusterLazyTools& lazyTools,
             const TransientTrackBuilder* TTBuilder,
             const GlobalPoint& pv,
-            const std::optional<GlobalPoint>& expansionPoint = std::nullopt) const;
+            const std::optional<GlobalPoint>& expansionPoint = std::nullopt,
+            int resonance = bmmg::kNonResonant) const;
 
         // the same with any number of photons (e.g. mu mu gamma gamma); daughters: mu1, mu2, photons...
         std::optional<Result> fitCandidate(const RefCountedKinematicParticle& mu1,
@@ -170,7 +192,8 @@ class MMGVertexFit
             const EcalClusterLazyTools& lazyTools,
             const TransientTrackBuilder* TTBuilder,
             const GlobalPoint& pv,
-            const std::optional<GlobalPoint>& expansionPoint = std::nullopt) const;
+            const std::optional<GlobalPoint>& expansionPoint = std::nullopt,
+            int resonance = bmmg::kNonResonant) const;
 
         // one Result per mu mu gamma combination that was fitted successfully, all with the
         // pointing constraint to primaryVertices[0]; the Result indices refer to muons and photons.

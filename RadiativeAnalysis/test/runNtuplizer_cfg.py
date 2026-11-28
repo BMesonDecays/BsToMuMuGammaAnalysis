@@ -50,6 +50,8 @@ options.register('channels', 'mmg,mmcg,mmgg,mmkk,chic', VarParsing.multiplicity.
                  'comma-separated list of the channels to build: mmg, mmcg, mmgg, mmkk, chic (chi_c -> J/psi gamma(conv))')
 options.register('trackCompatibility', 1, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  'compute the max track compatibility of the dimuon (slow-ish)')
+options.register('dimuonMassConstraint', 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
+                 '1: constrain resonant dimuons (J/psi, psi(2S), phi) to the PDG mass in the mmg and mmgg fits')
 options.register('skim', 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  '1: write only the events with >= 1 candidate whose fit succeeded (and vtxProb > skimMinVtxProb)')
 options.register('skimMinVtxProb', -1., VarParsing.multiplicity.singleton, VarParsing.varType.float,
@@ -144,6 +146,7 @@ process.bmmg = radiativeAnalysis.clone(
     doMuMuKK='mmkk' in channels,
     doChiC='chic' in channels,
     computeTrackCompatibility=bool(options.trackCompatibility),
+    dimuonMassConstraint=bool(options.dimuonMassConstraint),
     onlyEventsWithCandidates=bool(options.skim),
     minCandidateVtxProb=options.skimMinVtxProb,
     conversionScaleMap={'default': 'BsToMuMuGammaAnalysis/RadiativeAnalysis/data/conv_scale_2022.json',
