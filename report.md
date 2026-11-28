@@ -33,6 +33,52 @@ Entries are newest first.
 
 ---
 
+## 2026-11-28: Photon energy study on MINIAOD (`Study/PhotonEnergyStudy`): why the reconstructed signal photon energy is too high
+
+**Question:** `pho_energy` (= `energy()`) of the signal photons is on average above the generated energy. Which of the photon / supercluster energy estimates is biased, and why?
+
+**Code** (`Study/`):
+- `plugins/PhotonEnergyStudy.cc`: one entry per generated B_s → μμγ photon, matched or not, so the efficiency and the threshold bias are visible. The reco photon is the closest in ΔR < 0.1, with no cut on the energy ratio.
+  - Energies stored: `energy()` and `getCorrectedEnergy(ecal_standard / ecal_photons / regression1 / regression2)` with their errors; SC `energy()`, `correctedEnergy()`, `rawEnergy()`, `preshowerEnergy()`; `seed()->energy()`; `pat::Photon::seedEnergy()`; full5x5 e3x3, e5x5 and the maximum crystal; the sum of the SC rechits × fractions.
+  - Also stored: the gen energy of other stable particles near the photon (|Δη| < 0.05, |Δφ| < 0.3, from `packedGenParticles`), the ΔR to the B muons, nPU, ρ, R9, conversion tracks.
+  - Works on MINIAOD (`slimmedPhotons`) and AOD (`gedPhotons`): `test/photonEnergy_cfg.py format=miniaod|aod`.
+- `test/photonEnergy.py`: tables in `summary.txt` and plots (response vs gen and reco p_T, distributions, regression correction vs E_T, efficiency). Statistics per bin: median, mean and the peak (Gaussian fit to the core; the regression predicts the most probable value).
+- Run on the 5 local MINIAOD files `/eos/user/s/sslawins/testing_mc/5BsTo2MuG_miniaod_files` (124.8k signal photons, 23.0k matched). Output in `/eos/user/s/sslawins/bmmg/note_inputs/photonEnergy/` (`plots/summary.txt`).
+
+**How the energies are made** (CMSSW 14_1 source and 2012.06888 Sec. 6.1):
+- SC `rawEnergy()` is the sum of the crystal energies × fractions (it agrees with the reduced rechits for 99.9% of the photons).
+- SC `energy()` = `correctedEnergy()` is the SC regression (`SCEnergyCorrectorSemiParm`, mean × rawEnergy); the two are identical for all photons.
+- `energy()` = `regression2`, the photon regression (`EGRegressionModifierV3`; candidate p4 type 3 for all photons; `regression1` is the same value). It predicts the **most probable value** of E_true/E_raw (DSCB mode). The Run 3 photon forests are named `photon_e{b,e}_ecalOnly_5To300_*`, i.e. trained for E_T 5–300 GeV.
+- **`slimmedPhotons` keeps only photons with p_T > 10 GeV** (`reducedEgamma` keepPhotons: `hadTowOverEm<0.15 && pt>10 && (pt>14 || chargedHadronIso<10)`), where the p_T is the one computed from the regression energy. No matched photon has reco p_T < 10 GeV; the reconstruction efficiency is 7% (EB) / 16% (EE) at gen p_T 8–10 GeV and 71% / 62% at 10–12 GeV.
+
+**Results:**
+1. **The regression energy `energy()` is the only unbiased estimate above the threshold.** All the others are low: rawEnergy by 6–12% (EB) and 6–15% (EE); the SC regression by 1–2% (EB) and 5–10% (EE); the seed cluster and e5x5 lower still. Peak of E/E_gen at gen p_T > 15 GeV for `energy()`: EB 1.003, EE 1.012.
+2. **Threshold (selection) bias: dominant near 10 GeV, the region of most of our photons.** The cut is on the regression p_T, so close to the threshold only photons whose energy fluctuated up survive. The E/E_gen distribution for gen p_T 8–10 GeV is cut off sharply at 1.0.
+
+   | gen p_T [GeV] | EB median / peak | EE median / peak |
+   |---|---|---|
+   | 8–10 | 1.107 / 1.085 | 1.180 / 1.158 |
+   | 10–12 | 1.007 / 1.004 | 1.050 / 1.028 |
+   | 12–15 | 1.000 / 1.003 | 1.020 / 1.013 |
+   | 15–20 | 1.001 / 1.003 | 1.017 / 1.017 |
+   | 20–30 | 1.002 / 1.002 | 1.011 / 1.007 |
+
+   In bins of **reco** p_T (what the analysis sees) the response is EB 1.001–1.008 (median) and EE 1.028–1.040 (median) / 1.014–1.031 (peak). All matched photons: EB median 1.004 (mean 1.014), EE median 1.037 (mean 1.067).
+3. **Other particles in the supercluster** (B fragmentation and the underlying event; pileup is not in the gen record). At gen p_T > 15 GeV, 27% (EB) / 43% (EE) of the photons have more than 2 GeV of other gen energy in the SC window. Their median is +0.8% (EB) and +2.8% (EE). Divided by E_gen + the other energy, the clean photons close (EB 0.996–1.000, EE 1.005).
+4. **Muons near the photon** (ΔR < 0.1, 19% of the photons at gen p_T > 15): median +0.7% (EB), +3.3% (EE); this overlaps with point 3 (boosted B, more fragmentation).
+5. **EE residual at |η| > 2.2**: clean photons (other < 0.5 GeV, no muon within 0.1) at gen p_T > 15 GeV give median 0.998 / 0.995 / 1.007 / 1.036 at |η| 1.57–1.8 / 1.8–2.0 / 2.0–2.2 / 2.2–2.5. This is non-closure of the regression in the last η ring.
+6. **No dependence** on pileup (nPU < 35 vs > 50: same within 0.5%) or R9. Photons with conversion tracks are 1–2% low.
+7. In EE the photon regression adds a large correction on top of the SC regression: energy()/SC energy = 1.09–1.19, against 1.01–1.03 in EB.
+
+**Conclusions:**
+- The overestimate is not a bias of the regression for isolated photons above threshold (EB within 0.3%, EE within 0.5% for |η| < 2.2).
+- It comes from (i) the p_T > 10 GeV cut of `slimmedPhotons` on the regression energy, which selects upward fluctuations, dominant for gen p_T < 12 (EB) / 15 (EE) GeV; (ii) other particles sharing the supercluster, +1% (EB) / +3% (EE); (iii) regression non-closure at |η| > 2.2 in EE, +3.6%.
+- Consequences:
+  - The energy calibration in MC must be measured in bins of gen energy above ~15 GeV. Binned in reco p_T, as the selection acts, EE needs about −3% and EB nothing.
+  - A residual correction in EE vs reco p_T and |η| is possible, but the selection bias depends on the true spectrum and would be different in data.
+  - This also explains part of the worse mass resolution and the high-side tail in EE.
+- Not done: the same on AOD `gedPhotons` (supported by the config). The 2026-11-21 entry gives similar AOD numbers (threshold at about 10 GeV, +1% from other particles, EE |η| > 2 residual).
+
 ## 2026-11-23: Minimum cluster position uncertainty for degenerate cluster covariances (`clusterMinSigma`), validated on the fit
 
 **Implementation** (`MMGVertexFit`):
