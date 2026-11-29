@@ -33,6 +33,48 @@ Entries are newest first.
 
 ---
 
+## 2026-11-29: Residual photon energy correction k(reco p_T, |η_SC|) before the kinematic fit
+
+**Motivation:** the 2026-11-28 study found `energy()` of the signal photon high by ~0.3% in EB and 1–6% in EE (growing with |η|), after removing the threshold bias by binning in reco p_T. This is point 2 of the proposed treatment: an MC residual correction applied to the photon before the fit.
+
+**Derivation** (`analysis/scripts/photon_scale.py`, commit `7113de1`):
+- Sample: the v3 signal table `BsToMuMuGamma_2022/mmg`, gen-matched photons (`pho_genFromSignalB == 1`), one entry per photon and event (129k photons, 6× the study ntuples). The PhotonEnergyStudy ntuples (no candidate selection) are drawn for comparison.
+- k = peak of E_reco/E_gen (core Gaussian fit, ±1.5σ) in bins of **reco** p_T [10, 12, 15, 20, 100] × |η_SC| [0, 0.8, 1.479, 2.0, 2.2, 2.5]. Stat error from a bootstrap; syst from the core window (1.0σ / 2.0σ).
+- **Peak, not median:** the median is pulled up by the high tail (other particles in the cluster). With the median map the EE prefit mass peak would be 5.358 GeV (over-corrected by 9 MeV); with the peak map it is 5.372.
+- Map: `RadiativeAnalysis/data/photon_scale_2022.json` (ScaleMap JSON, variables `pho_pt`, `abs(pho_scEta)`). Plots: `analysis/results/photon_scale/`.
+
+  | \|η_SC\| | k (10–12 / 12–15 / 15–20 / > 20 GeV) |
+  |---|---|
+  | 0–0.8 | 1.0027 / 1.0035 / 1.0033 / 1.0028 |
+  | 0.8–1.479 | 1.0056 / 1.0042 / 1.0032 / 1.0028 |
+  | 1.479–2.0 | 1.0153 / 1.0118 / 1.0112 / 1.0105 |
+  | 2.0–2.2 | 1.030 / 1.024 / 1.026 / 1.014 |
+  | 2.2–2.5 | 1.039 / 1.055 / 1.046 / 1.032 |
+
+  Errors (stat ⊕ syst): ≤ 0.002 in EB, 0.003–0.006 at 1.479–2.2, 0.007–0.015 at 2.2–2.5. The study sample without candidate selection agrees within these errors (closure of E/(k E_gen) within ±0.5% in EB and 1.479–2.0, ±1.5% above 2.0 where it has 300–450 photons per bin).
+
+**Ntuplizer** (commit `ea827e2`):
+- `ConversionScaleMap` → `EnergyScaleMap` with two kinds: `kConversion` (pt_est, true-p_T binned, one iteration, as before) and `kPhoton` (pho_pt, reco-p_T binned, no iteration). A map of the wrong kind is refused.
+- `applyPhotonScale`: each selected photon gets a copy with the energy (of its candidate P4 type), the P4 and the energy uncertainty divided by k (`SelectedPhoton::corrected()`). The `mmg` and `mmgg` candidates use it: prefit mass, mass window, kinematic fit, `phoFitPt`. The selection, the photon MVAs and the `pho_*` branches keep the original photon.
+- New branch `pho_energyScale` (k; 1 without a map). Parameter `photonScaleMap`, cfg option `phoScaleMap` (default: the 2022 map, applied to data and MC; `none` switches it off). `NTUPLE.md` updated.
+- Build without warnings; unit tests pass (new test of the `kPhoton` lookup and of the kind check).
+
+**Validation:** ntuplizer on the 5 local signal MINIAOD files, correction on and off (`/eos/user/s/sslawins/bmmg/note_inputs/photonScale/`). 18742 gen-matched mmg candidates; fitted mass for fitOK and vtxProb > 10⁻³, m(B_s) = 5.3669 GeV:
+
+| region | prefit peak off → on | fitted peak off → on | core σ off → on | mass pull median off → on | fraction in [5.2, 5.55] off → on |
+|---|---|---|---|---|---|
+| EB | 5.3715 → 5.3654 | 5.3733 → 5.3673 | 0.060 → 0.060 | +0.09 → −0.01 | 0.822 → 0.821 |
+| EE | 5.4079 → 5.3718 | 5.4023 → 5.3747 | 0.127 → 0.123 | +0.32 → +0.10 | 0.660 → 0.676 |
+| \|η_SC\| > 2.2 | 5.4853 → 5.4016 | 5.4346 → 5.3761 | 0.168 → 0.179 | +0.65 → +0.19 | 0.574 → 0.615 |
+
+Fit success (98.6% EB, 98.1% EE) and the vtxProb > 10⁻³ fraction do not change.
+
+**Open:**
+- The v3 Parquet tables are without the correction; it enters with the next ntuple production. Until then the BDT and the significance are unchanged.
+- The map is from MC and is applied to data as well. The data/MC energy scale (EGM scale and smearing, point 1) is still to be done.
+- Systematic for the signal model: shift the photon energy by the map errors (stat ⊕ syst), at most ~1.5% at |η| > 2.2.
+- The B mass peak in EE remains ~8 MeV high after the fit (5.375): residual tail effects, not covered by a peak correction.
+
 ## 2026-11-28: Photon energy study on MINIAOD (`Study/PhotonEnergyStudy`): why the reconstructed signal photon energy is too high
 
 **Question:** `pho_energy` (= `energy()`) of the signal photons is on average above the generated energy. Which of the photon / supercluster energy estimates is biased, and why?
