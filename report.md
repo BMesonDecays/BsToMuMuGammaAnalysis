@@ -33,6 +33,54 @@ Entries are newest first.
 
 ---
 
+## 2026-11-29: EGM photon energy scale (data) and smearing (MC)
+
+**Point 1 of the photon energy treatment** (2026-11-28): apply the official EGM corrections. In Run 3 they are not in MiniAOD; EGM provides them as correctionlib files.
+
+**Corrections used:** the Et-dependent 2022 files recommended by EGM, `/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/EGM/2022_Summer22{,EE}/photonSS_EtDependent.json.gz`.
+- **Data:** E → E·scale(run, η_SC, r9, |η_SC|, p_T, seed gain), compound `EGMScale_Compound_Pho_2022{pre,post}EE`. The era comes from the run: post-EE from run 359022 (2022E).
+- **MC:** E → E·(1 + σ_smear·g), with σ_smear(p_T, r9, |η_SC|) from `EGMSmearAndSyst_PhoPTsplit_<era>` and g ~ N(0, 1).
+  - g is a hash of (event, photon index, seed), so it is reproducible and independent of the job splitting.
+  - Our MC is Run3Summer22 (pre-EE conditions) only. Each event is assigned to the pre-EE smearing with probability 0.23, the 2022 C+D share of the luminosity (7.98 of 34.65 fb⁻¹); otherwise post-EE.
+- **Values at our p_T:**
+
+  | | scale (data) | σ_smear (MC) | uncertainty |
+  |---|---|---|---|
+  | pre-EE | 0.993–1.008 | 1.0–2.2% | |
+  | post-EE | 1.002–1.018 | 1.4–2.5% | |
+  | both eras | | | escale 0.05–0.5%, esmear 0.1–0.7% |
+
+**Caveats** (EGM README: "should not be used for electrons and photons below ~20 GeV"):
+- The first p_T bin of the Et-dependent corrections is 0–40 GeV, so all our photons (10–20 GeV mostly) get its value. This is an extrapolation, and the EGM uncertainties do not cover it.
+- The corrections are for the 22Sep2023 ReReco of 2022 C–E and Prompt F–G. Our data are PromptReco for C–G, so the run-dependent scale of C–E may not match.
+- The post-EE smearing is applied to pre-EE MC.
+
+**Code** (commit `2804e53`):
+- `EGMScaleSmearing` (interface/, src/; `<use name="correctionlib"/>`). `seedGain` is taken from the seed rechit flags (kHasSwitchToGain6/1).
+- `correctPhotons` replaces `applyPhotonScale`: the candidate photons get E·f/k, with f the EGM factor applied first and k the residual correction of the previous entry.
+- The energy uncertainty becomes √(σ² + (σ_smear·E)²), times f/k: the data resolution is worse than the MC regression uncertainty by the smearing. Parameter `smearingInEnergyError`.
+- New branches: `pho_egmFactor`, `pho_egmScaleErr`, `pho_egmSmear`, `pho_egmSmearErr`, `pho_egmPostEE`, `pho_seedGain`. The `pho_*` branches stay uncorrected.
+- cfg option `egmSS` (default 1), PSet `egmScaleSmearing` (empty file: off). `NTUPLE.md` updated.
+- Build without warnings; unit tests pass (hash uniform/Gaussian moments, loading of the cvmfs files, wrong era tag refused).
+
+**Validation** (outputs in `/eos/user/s/sslawins/bmmg/note_inputs/photonScale/`, `egm_*`, `data_egm*`):
+- **C++ vs Python correctionlib:** identical to 6·10⁻⁸ (data scale, 549 photons of the 2022C MINIAOD test file) and 10⁻⁹ (MC smearing, 30k photons).
+- **MC:** post-EE fraction 0.771; (f − 1)/σ_smear has mean −0.003 and RMS 1.002; the era is the same for all photons of an event. 99.99% of the seeds have gain 12.
+- **Signal MC, 5 local files, gen-matched mmg** (vtxProb > 10⁻³; k on in both columns):
+
+  | region | fitted peak off → on | core σ off → on | mass pull rms68 off → on | fraction in [5.2, 5.55] off → on |
+  |---|---|---|---|---|
+  | EB | 5.3673 → 5.3669 | 0.060 → 0.067 | 1.36 → 1.31 | 0.821 → 0.816 |
+  | EE | 5.3747 → 5.3725 | 0.123 → 0.134 | 1.28 → 1.26 | 0.676 → 0.665 |
+
+  The peak does not move, so the residual map k, derived on unsmeared MC, still applies. The MC mass resolution becomes ~10% worse, as expected if the data resolution is worse; the signal model and the significance will follow in the next production.
+- **Data 2022C** (pre-EE, 25 mmg candidates): the scale is 0.981–1.022 per photon, mean 1.004; the prefit mass moves by +0.09% (median).
+- **Not checked:** post-EE data. The grid proxy has expired, so no 2022E–G file could be read.
+
+**Open:**
+- No data check of the photon energy scale at 10–20 GeV is available in our samples. With the extrapolation of the corrections, a systematic larger than escale is needed (e.g. ±1% EB, ±2% EE until a measurement exists).
+- The CRAB jobs read the files from cvmfs (available on the grid nodes), so the next production includes the corrections by default.
+
 ## 2026-11-29: Residual photon energy correction k(reco p_T, |η_SC|) before the kinematic fit
 
 **Motivation:** the 2026-11-28 study found `energy()` of the signal photon high by ~0.3% in EB and 1–6% in EE (growing with |η|), after removing the threshold bias by binning in reco p_T. This is point 2 of the proposed treatment: an MC residual correction applied to the photon before the fit.
