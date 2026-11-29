@@ -92,7 +92,7 @@ namespace bmmg {
     // ---- photons ----
     bookInts(b_, "pho_", {"index", "isEB", "isEE", "tightId", "hasPixelSeed", "hasConversionTracks", "hasClusterHits",
                              "fitInputStatus", "clusterDegenerate"});
-    bookFloats(b_, "pho_", {"pt", "eta", "phi", "energy", "energyErr", "mva", "scEnergy", "scRawEnergy", "scEta",
+    bookFloats(b_, "pho_", {"pt", "eta", "phi", "energy", "energyErr", "energyScale", "mva", "scEnergy", "scRawEnergy", "scEta",
                             "scPhi", "scEtaWidth", "scPhiWidth", "r9", "sigmaIetaIeta", "sigmaIetaIphi",
                             "sigmaIphiIphi", "hOverE", "seedTime", "fitEnergyErr", "pfIsoCharged", "pfIsoNeutral",
                             "pfIsoPhoton", "trkIsoR03", "ecalPFClusterIso", "hcalPFClusterIso"});
@@ -355,6 +355,8 @@ namespace bmmg {
       b_.vec<float>("pho_phi").push_back(pho.phi());
       b_.vec<float>("pho_energy").push_back(pho.energy());
       b_.vec<float>("pho_energyErr").push_back(pho.getCorrectedEnergyError(MMGVertexFit::energyType(pho)));
+      // residual energy correction k (photonScaleMap; 1 without): the candidates use E / k, pho_* stay uncorrected
+      b_.vec<float>("pho_energyScale").push_back(sp.energyScale);
       b_.vec<float>("pho_mva").push_back(sp.mva);
       b_.vec<float>("pho_scEnergy").push_back(sc.energy());
       b_.vec<float>("pho_scRawEnergy").push_back(sc.rawEnergy());

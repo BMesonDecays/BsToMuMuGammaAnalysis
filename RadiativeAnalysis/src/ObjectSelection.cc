@@ -88,7 +88,20 @@ namespace bmmg {
     }
   }  // namespace
 
-  void applyConversionScale(std::vector<SelectedConversion>& conversions, const ConversionScaleMap& map) {
+  void applyPhotonScale(std::vector<SelectedPhoton>& photons, const EnergyScaleMap& map) {
+    for (auto& sp : photons) {
+      const reco::Photon& pho = *sp.photon;
+      const double k = map.scale(pho.pt(), pho.superCluster()->eta());
+      std::shared_ptr<reco::Photon> corrected(pho.clone());   // keeps the full type (pat::Photon)
+      const reco::Photon::P4type type = MMGVertexFit::energyType(pho);
+      corrected->setCorrectedEnergy(type, pho.getCorrectedEnergy(type) / k, pho.getCorrectedEnergyError(type) / k,
+                                    true);
+      sp.energyScale = k;
+      sp.correctedPhoton = std::move(corrected);
+    }
+  }
+
+  void applyConversionScale(std::vector<SelectedConversion>& conversions, const EnergyScaleMap& map) {
     for (auto& sc : conversions) {
       const double s = map.scale(sc.p4.pt(), sc.p4.eta());
       sc.energyScale = s;

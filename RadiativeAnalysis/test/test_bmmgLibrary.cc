@@ -4,7 +4,7 @@
 
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/BranchSet.h"
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/CandidateObservables.h"
-#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/ConversionScaleMap.h"
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/EnergyScaleMap.h"
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/DimuonBuilder.h"
 
 #include "TMath.h"
@@ -179,7 +179,7 @@ TEST_CASE("converted-photon energy-scale map", "[convscale]") {
       R"J([{"name": "pt", "expr": "pt_est", "edges": [1, 2, 5]}, {"name": "abseta", "expr": "abs(conv_eta)", "edges": [0, 1.5, 2.5]}])J";
   const std::string path = writeFile("test_conv_scale_map.json",
                                      R"J({"variables": )J" + vars + R"J(, "scale": [[0.99, 0.95], [0.98, 0.90]]})J");
-  const bmmg::ConversionScaleMap map(path);
+  const bmmg::EnergyScaleMap map(path, bmmg::EnergyScaleMap::kConversion);
   CHECK(map.scaleAt(1.5, 0.3) == Approx(0.99));
   CHECK(map.scaleAt(3., -2.0) == Approx(0.90));   // |eta|
   CHECK(map.scaleAt(0.2, 0.3) == Approx(0.99));   // clamped below and above
@@ -192,19 +192,38 @@ TEST_CASE("converted-photon energy-scale map", "[convscale]") {
   const std::string swapped = writeFile(
       "test_conv_scale_map_swapped.json",
       R"J({"variables": [{"name": "abseta", "expr": "abs(conv_eta)", "edges": [0, 1.5, 2.5]}, {"name": "pt", "expr": "pt_est", "edges": [1, 2, 5]}], "scale": [[0.99, 0.98], [0.95, 0.90]]})J");
-  CHECK(bmmg::ConversionScaleMap(swapped).scaleAt(3., 2.0) == Approx(0.90));
-  CHECK(bmmg::ConversionScaleMap(swapped).scaleAt(1.5, 2.0) == Approx(0.95));
+  CHECK(bmmg::EnergyScaleMap(swapped, bmmg::EnergyScaleMap::kConversion).scaleAt(3., 2.0) == Approx(0.90));
+  CHECK(bmmg::EnergyScaleMap(swapped, bmmg::EnergyScaleMap::kConversion).scaleAt(1.5, 2.0) == Approx(0.95));
 
   // a map in other variables (e.g. the MC truth map in gen pt) or an implausible scale is refused
   const std::string wrong = writeFile(
       "test_conv_scale_map_wrong.json",
       R"J({"variables": [{"name": "pt", "expr": "gen_pho1_pt", "edges": [1, 2]}, {"name": "abseta", "expr": "abs(conv_eta)", "edges": [0, 2.5]}], "scale": [[0.99]]})J");
-  CHECK_THROWS(bmmg::ConversionScaleMap(wrong));
+  CHECK_THROWS(bmmg::EnergyScaleMap(wrong, bmmg::EnergyScaleMap::kConversion));
   const std::string bad =
       writeFile("test_conv_scale_map_bad.json", R"J({"variables": )J" + vars + R"J(, "scale": [[0.99, 0.95], [0.98, 0.0]]})J");
-  CHECK_THROWS(bmmg::ConversionScaleMap(bad));
-  CHECK_THROWS(bmmg::ConversionScaleMap("does_not_exist.json"));
-  for (const auto& f : {path, swapped, wrong, bad}) std::remove(f.c_str());
+  CHECK_THROWS(bmmg::EnergyScaleMap(bad, bmmg::EnergyScaleMap::kConversion));
+  CHECK_THROWS(bmmg::EnergyScaleMap("does_not_exist.json", bmmg::EnergyScaleMap::kConversion));
+  // a photon map is refused as a conversion map
+  const std::string photon = writeFile(
+      "test_photon_scale_map.json",
+      R"J({"variables": [{"name": "pt", "expr": "pho_pt", "edges": [10, 15, 100]}, {"name": "abseta", "expr": "abs(pho_scEta)", "edges": [0, 1.479, 2.5]}], "scale": [[1.003, 1.02], [1.004, 1.04]]})J");
+  CHECK_THROWS(bmmg::EnergyScaleMap(photon, bmmg::EnergyScaleMap::kConversion));
+  for (const auto& f : {path, swapped, wrong, bad, photon}) std::remove(f.c_str());
+}
+
+TEST_CASE("photon energy-correction map", "[convscale]") {
+  const std::string path = writeFile(
+      "test_photon_scale_map2.json",
+      R"J({"variables": [{"name": "pt", "expr": "pho_pt", "edges": [10, 15, 100]}, {"name": "abseta", "expr": "abs(pho_scEta)", "edges": [0, 1.479, 2.5]}], "scale": [[1.003, 1.02], [1.004, 1.04]]})J");
+  const bmmg::EnergyScaleMap map(path, bmmg::EnergyScaleMap::kPhoton);
+  // binned in the reconstructed pt, no iteration: 15.2 in EE gives 1.04 (with the iteration of a true-pt map,
+  // 15.2 / 1.04 = 14.6 would give 1.02)
+  CHECK(map.scale(15.2, -2.0) == Approx(1.04));
+  CHECK(map.scale(14.9, 0.5) == Approx(1.003));
+  CHECK(map.scale(5., 3.0) == Approx(1.02));   // clamped
+  CHECK_THROWS(bmmg::EnergyScaleMap(path, bmmg::EnergyScaleMap::kConversion));
+  std::remove(path.c_str());
 }
 
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/MMGVertexFit.h"

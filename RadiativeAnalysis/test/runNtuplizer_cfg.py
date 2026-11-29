@@ -25,6 +25,9 @@
 #                photon (p -> p / s; conv_scale stores s, conv_* and chic stay uncorrected): 'default' (the 2022
 #                data map, data/conv_scale_2022.json, also for MC, as AN-2023/035), 'none', or a path (absolute
 #                or relative to the CMSSW search path)
+#   phoScaleMap  residual photon energy correction (JSON of analysis/scripts/photon_scale.py, k(reco pt, |eta_SC|) from
+#                the signal MC), applied to the photons of the candidates (E -> E / k; pho_energyScale stores k,
+#                pho_* stay uncorrected): 'default' (data/photon_scale_2022.json, data and MC), 'none', or a path
 #   clusterMinSigma  minimum cluster position uncertainty [cm] for photons with a degenerate cluster covariance
 #                (one crystal or one row/column; pho_clusterDegenerate 1), 'EB,EE'. Default '0.25,0.40' (cluster
 #                pulls of about 1, report.md 2026-11-23): these photons are fitted. '0,0': they are not fitted
@@ -60,6 +63,8 @@ options.register('skimMinVtxProb', -1., VarParsing.multiplicity.singleton, VarPa
                  'vertex probability a candidate needs for the skim (< 0: any successful fit)')
 options.register('convScaleMap', 'default', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  "converted-photon energy-scale map: 'default' (2022 data map), 'none', or a JSON file")
+options.register('phoScaleMap', 'default', VarParsing.multiplicity.singleton, VarParsing.varType.string,
+                 "residual photon energy correction: 'default' (2022 signal-MC map), 'none', or a JSON file")
 options.register('clusterMinSigma', '0.25,0.40', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  "minimum cluster position uncertainty [cm] for degenerate cluster covariances, 'EB,EE'")
 options.register('verbose', 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
@@ -156,6 +161,8 @@ process.bmmg = radiativeAnalysis.clone(
     clusterMinSigmaEE=float(options.clusterMinSigma.split(',')[1]),
     conversionScaleMap={'default': 'BsToMuMuGammaAnalysis/RadiativeAnalysis/data/conv_scale_2022.json',
                         'none': ''}.get(options.convScaleMap, options.convScaleMap),
+    photonScaleMap={'default': 'BsToMuMuGammaAnalysis/RadiativeAnalysis/data/photon_scale_2022.json',
+                    'none': ''}.get(options.phoScaleMap, options.phoScaleMap),
 )
 process.TFileService = cms.Service('TFileService', fileName=cms.string(options.outputFile))
 

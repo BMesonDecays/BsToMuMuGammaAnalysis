@@ -113,7 +113,8 @@ private:
   bmmg::PhotonCuts photonCuts_;
   std::unique_ptr<bmmg::PhotonMVANoMuons> photonMVANoMuons_;   // null if disabled
   bmmg::ConversionCuts conversionCuts_;
-  std::unique_ptr<bmmg::ConversionScaleMap> conversionScaleMap_;   // null: no energy-scale correction
+  std::unique_ptr<bmmg::EnergyScaleMap> conversionScaleMap_;   // null: no energy-scale correction
+  std::unique_ptr<bmmg::EnergyScaleMap> photonScaleMap_;       // null: no residual photon energy correction
   bmmg::TrackCuts trackCuts_;
   bmmg::CandidateConfig candidateConfig_;
   bmmg::DiphotonConfig diphotonConfig_;
@@ -213,8 +214,14 @@ RadiativeAnalysis::RadiativeAnalysis(const edm::ParameterSet& cfg)
     // CMSSW search path (FileInPath) or absolute; empty: no correction
     if (const std::string map = cfg.getParameter<std::string>("conversionScaleMap"); !map.empty()) {
       const std::string path = map.front() == '/' ? map : edm::FileInPath(map).fullPath();
-      conversionScaleMap_ = std::make_unique<bmmg::ConversionScaleMap>(path);
+      conversionScaleMap_ = std::make_unique<bmmg::EnergyScaleMap>(path, bmmg::EnergyScaleMap::kConversion);
       edm::LogInfo("RadiativeAnalysis") << "converted-photon energy scale from " << path;
+    }
+    // residual energy correction of the photons from the signal MC (analysis/scripts/photon_scale.py), same path rules
+    if (const std::string map = cfg.getParameter<std::string>("photonScaleMap"); !map.empty()) {
+      const std::string path = map.front() == '/' ? map : edm::FileInPath(map).fullPath();
+      photonScaleMap_ = std::make_unique<bmmg::EnergyScaleMap>(path, bmmg::EnergyScaleMap::kPhoton);
+      edm::LogInfo("RadiativeAnalysis") << "photon energy correction from " << path;
     }
     trackCuts_.minPt = cfg.getParameter<double>("kaonMinPt");
     candidateConfig_.minPrefitMass = cfg.getParameter<double>("minPrefitMass");
@@ -334,6 +341,8 @@ void RadiativeAnalysis::analyze(const edm::Event& event, const edm::EventSetup& 
   const std::vector<bmmg::SelectedMuon> selMuons = bmmg::selectMuons(muons, muonMVA, ttBuilder, muonCuts_);
   std::vector<bmmg::SelectedPhoton> selPhotons =
       bmmg::selectPhotons(photonsHandle, photonMVA, photonTightId, photonCuts_);
+  // the candidates use the corrected photons; pho_* and the photon MVA the original ones
+  if (photonScaleMap_) bmmg::applyPhotonScale(selPhotons, *photonScaleMap_);
   if (isMiniAOD_)
     bmmg::setPhotonFootprints(selPhotons, pfId);
   else
@@ -552,6 +561,7 @@ void RadiativeAnalysis::fillDescriptions(edm::ConfigurationDescriptions& descrip
   // converted-photon energy-scale map (JSON of analysis/scripts/conv_scale.py), FileInPath-relative or absolute;
   // empty: no correction. Applied to the mu mu gamma(conv) candidates (p -> p / s), stored as conv_scale.
   desc.add<std::string>("conversionScaleMap", "");
+  desc.add<std::string>("photonScaleMap", "");   // EnergyScaleMap kPhoton JSON; empty: no correction
   // mmcg B fit with the pointing constraint inside the common-vertex fit (daughters refitted with it)
   desc.add<bool>("mmcgPointingInVertexFit", false);
   desc.add<double>("diphotonMinMass", 0.05);

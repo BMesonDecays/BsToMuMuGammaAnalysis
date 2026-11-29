@@ -5,7 +5,7 @@
 // tighter cuts (MVA, ID) are applied offline. minMVA cuts default to "no cut".
 
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/Candidates.h"
-#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/ConversionScaleMap.h"
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/EnergyScaleMap.h"
 #include "DataFormats/Common/interface/Handle.h"
 #include "DataFormats/Common/interface/ValueMap.h"
 #include "DataFormats/Common/interface/View.h"
@@ -66,7 +66,12 @@ namespace bmmg {
   // energy-scale correction of the conversions: s from the map at the photon pt and eta; sets energyScale,
   // p4Corr = p4 / s and photonCorr (the refitted photon with the momentum / s). Without it (selectConversions
   // alone) p4Corr = p4, photonCorr = photon and energyScale = 1.
-  void applyConversionScale(std::vector<SelectedConversion>& conversions, const ConversionScaleMap& map);
+  void applyConversionScale(std::vector<SelectedConversion>& conversions, const EnergyScaleMap& map);
+
+  // residual energy correction of the photons (EnergyScaleMap::kPhoton, k at the photon pt and supercluster eta):
+  // sets energyScale = k and correctedPhoton, a copy with the energy of its candidate P4 type (and the P4) and the
+  // energy uncertainty divided by k
+  void applyPhotonScale(std::vector<SelectedPhoton>& photons, const EnergyScaleMap& map);
 
   // high-purity tracks for the kaon legs, excluding the inner tracks of the selected muons;
   // "tracks" must outlive the result (SelectedTrack points to its elements)

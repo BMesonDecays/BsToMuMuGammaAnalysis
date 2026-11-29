@@ -159,7 +159,7 @@ namespace bmmg {
       const DimuonCandidate& dimu = dimuons[id];
       if (!dimu.vtxValid) continue;
       for (size_t ip = 0; ip < photons.size(); ++ip) {
-        const reco::Photon& pho = *photons[ip].photon;
+        const reco::Photon& pho = photons[ip].corrected();   // energy-scale corrected (applyPhotonScale)
         BCandidate c = startCandidate(id, dimu);
         c.legs = {static_cast<int>(ip)};
         c.xP4 = pho.p4();
@@ -225,8 +225,8 @@ namespace bmmg {
       if (!dimu.vtxValid) continue;
       for (size_t i1 = 0; i1 < photons.size(); ++i1) {
         for (size_t i2 = i1 + 1; i2 < photons.size(); ++i2) {
-          const reco::Photon& p1 = *photons[i1].photon;
-          const reco::Photon& p2 = *photons[i2].photon;
+          const reco::Photon& p1 = photons[i1].corrected();
+          const reco::Photon& p2 = photons[i2].corrected();
           BCandidate c = startCandidate(id, dimu);
           c.legs = {static_cast<int>(i1), static_cast<int>(i2)};
           c.xP4 = p1.p4() + p2.p4();

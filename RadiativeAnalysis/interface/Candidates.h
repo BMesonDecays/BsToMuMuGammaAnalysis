@@ -17,6 +17,7 @@
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/MMGVertexFit.h"
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/Constants.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -36,6 +37,11 @@ namespace bmmg {
     float mva = -99.f;                  // photon MVA (ValueMap), -99 if not available
     int tightId = -1;                   // cut-based tight ID (ValueMap), -1 if not available
     std::vector<int> footprint;         // keys of the PF candidates of the photon (sorted; see NeutralParticle::key)
+    // energy-scale correction (applyPhotonScale): the photon with the energy / energyScale, used by the candidates
+    // (pre-fit mass, kinematic fit); the selection, the photon MVA and the pho_* branches use the original
+    float energyScale = 1.f;
+    std::shared_ptr<const reco::Photon> correctedPhoton;   // null: no correction
+    const reco::Photon& corrected() const { return correctedPhoton ? *correctedPhoton : *photon; }
   };
 
   // neutral PF candidate (photon or neutral hadron) for the isolation
