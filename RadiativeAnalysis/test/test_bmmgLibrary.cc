@@ -282,3 +282,40 @@ TEST_CASE("MMGVertexFit::applyMinimumSigma: degenerate cluster covariances", "[M
         CHECK(cov(a, b) == before(a, b));
   }
 }
+
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/EGMScaleSmearing.h"
+
+TEST_CASE("EGM scale and smearing: random numbers and files", "[egm]") {
+  // deterministic, uniform in [0, 1), standard normal
+  CHECK(bmmg::EGMScaleSmearing::gaussian(123, 4, 5) == bmmg::EGMScaleSmearing::gaussian(123, 4, 5));
+  CHECK(bmmg::EGMScaleSmearing::gaussian(123, 4, 5) != bmmg::EGMScaleSmearing::gaussian(123, 5, 5));
+  const int n = 200000;
+  double su = 0., sg = 0., sg2 = 0.;
+  int below = 0;
+  for (int i = 0; i < n; ++i) {
+    const double u = bmmg::EGMScaleSmearing::uniform(i, 7, 9);
+    CHECK((u >= 0. && u < 1.));
+    su += u;
+    if (u < 0.23) ++below;
+    const double g = bmmg::EGMScaleSmearing::gaussian(i, 3, 12345);
+    sg += g;
+    sg2 += g * g;
+  }
+  CHECK(su / n == Approx(0.5).margin(0.005));
+  CHECK(double(below) / n == Approx(0.23).margin(0.005));
+  CHECK(sg / n == Approx(0.).margin(0.01));
+  CHECK(sg2 / n == Approx(1.).margin(0.01));
+
+  bmmg::EGMScaleSmearing::Config c;
+  c.preEEFile = "/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/EGM/2022_Summer22/photonSS_EtDependent.json.gz";
+  c.postEEFile = "/cvmfs/cms.cern.ch/rsync/cms-nanoAOD/jsonpog-integration/POG/EGM/2022_Summer22EE/photonSS_EtDependent.json.gz";
+  if (std::ifstream(c.preEEFile).good()) {   // cvmfs available
+    CHECK_NOTHROW(bmmg::EGMScaleSmearing(c, true));
+    bmmg::EGMScaleSmearing::Config wrongTag = c;
+    wrongTag.preEETag = "2022postEE";   // the post-EE corrections are not in the pre-EE file
+    CHECK_THROWS(bmmg::EGMScaleSmearing(wrongTag, false));
+  }
+  bmmg::EGMScaleSmearing::Config missing = c;
+  missing.postEEFile = "does_not_exist.json";
+  CHECK_THROWS(bmmg::EGMScaleSmearing(missing, false));
+}

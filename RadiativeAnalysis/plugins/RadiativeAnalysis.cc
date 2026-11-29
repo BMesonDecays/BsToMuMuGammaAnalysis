@@ -115,6 +115,8 @@ private:
   bmmg::ConversionCuts conversionCuts_;
   std::unique_ptr<bmmg::EnergyScaleMap> conversionScaleMap_;   // null: no energy-scale correction
   std::unique_ptr<bmmg::EnergyScaleMap> photonScaleMap_;       // null: no residual photon energy correction
+  std::unique_ptr<bmmg::EGMScaleSmearing> egmScaleSmearing_;   // null: no EGM scale (data) / smearing (MC)
+  bool egmSmearingInEnergyError_ = true;
   bmmg::TrackCuts trackCuts_;
   bmmg::CandidateConfig candidateConfig_;
   bmmg::DiphotonConfig diphotonConfig_;
@@ -222,6 +224,22 @@ RadiativeAnalysis::RadiativeAnalysis(const edm::ParameterSet& cfg)
       const std::string path = map.front() == '/' ? map : edm::FileInPath(map).fullPath();
       photonScaleMap_ = std::make_unique<bmmg::EnergyScaleMap>(path, bmmg::EnergyScaleMap::kPhoton);
       edm::LogInfo("RadiativeAnalysis") << "photon energy correction from " << path;
+    }
+    // EGM photon scale (data) and smearing (MC), correctionlib files; empty: off
+    if (const auto& ss = cfg.getParameter<edm::ParameterSet>("egmScaleSmearing");
+        !ss.getParameter<std::string>("preEEFile").empty()) {
+      bmmg::EGMScaleSmearing::Config c;
+      c.preEEFile = ss.getParameter<std::string>("preEEFile");
+      c.postEEFile = ss.getParameter<std::string>("postEEFile");
+      c.preEETag = ss.getParameter<std::string>("preEETag");
+      c.postEETag = ss.getParameter<std::string>("postEETag");
+      c.firstPostEERun = ss.getParameter<unsigned>("firstPostEERun");
+      c.mcPreEEFraction = ss.getParameter<double>("mcPreEEFraction");
+      c.seed = ss.getParameter<unsigned long long>("seed");
+      egmScaleSmearing_ = std::make_unique<bmmg::EGMScaleSmearing>(c, isMC_);
+      egmSmearingInEnergyError_ = ss.getParameter<bool>("smearingInEnergyError");
+      edm::LogInfo("RadiativeAnalysis") << "EGM photon " << (isMC_ ? "smearing" : "scale") << " from " << c.preEEFile
+                                        << ", " << c.postEEFile;
     }
     trackCuts_.minPt = cfg.getParameter<double>("kaonMinPt");
     candidateConfig_.minPrefitMass = cfg.getParameter<double>("minPrefitMass");
@@ -342,7 +360,8 @@ void RadiativeAnalysis::analyze(const edm::Event& event, const edm::EventSetup& 
   std::vector<bmmg::SelectedPhoton> selPhotons =
       bmmg::selectPhotons(photonsHandle, photonMVA, photonTightId, photonCuts_);
   // the candidates use the corrected photons; pho_* and the photon MVA the original ones
-  if (photonScaleMap_) bmmg::applyPhotonScale(selPhotons, *photonScaleMap_);
+  bmmg::correctPhotons(selPhotons, egmScaleSmearing_.get(), photonScaleMap_.get(), event.id().run(), event.id().event(),
+                       event.get(ebRecHitsToken_), event.get(eeRecHitsToken_), egmSmearingInEnergyError_);
   if (isMiniAOD_)
     bmmg::setPhotonFootprints(selPhotons, pfId);
   else
@@ -562,6 +581,19 @@ void RadiativeAnalysis::fillDescriptions(edm::ConfigurationDescriptions& descrip
   // empty: no correction. Applied to the mu mu gamma(conv) candidates (p -> p / s), stored as conv_scale.
   desc.add<std::string>("conversionScaleMap", "");
   desc.add<std::string>("photonScaleMap", "");   // EnergyScaleMap kPhoton JSON; empty: no correction
+  {
+    // EGM photon scale (data) / smearing (MC), see EGMScaleSmearing.h; preEEFile empty: off
+    edm::ParameterSetDescription ss;
+    ss.add<std::string>("preEEFile", "");
+    ss.add<std::string>("postEEFile", "");
+    ss.add<std::string>("preEETag", "2022preEE");
+    ss.add<std::string>("postEETag", "2022postEE");
+    ss.add<unsigned>("firstPostEERun", 359022);
+    ss.add<double>("mcPreEEFraction", 0.23);
+    ss.add<unsigned long long>("seed", 12345);
+    ss.add<bool>("smearingInEnergyError", true);
+    desc.add<edm::ParameterSetDescription>("egmScaleSmearing", ss);
+  }
   // mmcg B fit with the pointing constraint inside the common-vertex fit (daughters refitted with it)
   desc.add<bool>("mmcgPointingInVertexFit", false);
   desc.add<double>("diphotonMinMass", 0.05);

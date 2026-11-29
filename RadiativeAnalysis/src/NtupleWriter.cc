@@ -90,9 +90,9 @@ namespace bmmg {
     }
 
     // ---- photons ----
-    bookInts(b_, "pho_", {"index", "isEB", "isEE", "tightId", "hasPixelSeed", "hasConversionTracks", "hasClusterHits",
+    bookInts(b_, "pho_", {"index", "egmPostEE", "seedGain", "isEB", "isEE", "tightId", "hasPixelSeed", "hasConversionTracks", "hasClusterHits",
                              "fitInputStatus", "clusterDegenerate"});
-    bookFloats(b_, "pho_", {"pt", "eta", "phi", "energy", "energyErr", "energyScale", "mva", "scEnergy", "scRawEnergy", "scEta",
+    bookFloats(b_, "pho_", {"pt", "eta", "phi", "energy", "energyErr", "energyScale", "egmFactor", "egmScaleErr", "egmSmear", "egmSmearErr", "mva", "scEnergy", "scRawEnergy", "scEta",
                             "scPhi", "scEtaWidth", "scPhiWidth", "r9", "sigmaIetaIeta", "sigmaIetaIphi",
                             "sigmaIphiIphi", "hOverE", "seedTime", "fitEnergyErr", "pfIsoCharged", "pfIsoNeutral",
                             "pfIsoPhoton", "trkIsoR03", "ecalPFClusterIso", "hcalPFClusterIso"});
@@ -357,6 +357,13 @@ namespace bmmg {
       b_.vec<float>("pho_energyErr").push_back(pho.getCorrectedEnergyError(MMGVertexFit::energyType(pho)));
       // residual energy correction k (photonScaleMap; 1 without): the candidates use E / k, pho_* stay uncorrected
       b_.vec<float>("pho_energyScale").push_back(sp.energyScale);
+      // EGM scale (data) / smearing (MC) factor applied in the candidates, its uncertainties, the era and seed gain
+      b_.vec<float>("pho_egmFactor").push_back(sp.egmFactor);
+      b_.vec<float>("pho_egmScaleErr").push_back(sp.egmScaleErr);
+      b_.vec<float>("pho_egmSmear").push_back(sp.egmSmear);
+      b_.vec<float>("pho_egmSmearErr").push_back(sp.egmSmearErr);
+      b_.vec<int>("pho_egmPostEE").push_back(sp.egmPostEE);
+      b_.vec<int>("pho_seedGain").push_back(sp.seedGain);
       b_.vec<float>("pho_mva").push_back(sp.mva);
       b_.vec<float>("pho_scEnergy").push_back(sc.energy());
       b_.vec<float>("pho_scRawEnergy").push_back(sc.rawEnergy());

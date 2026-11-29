@@ -88,14 +88,30 @@ namespace bmmg {
     }
   }  // namespace
 
-  void applyPhotonScale(std::vector<SelectedPhoton>& photons, const EnergyScaleMap& map) {
+  void correctPhotons(std::vector<SelectedPhoton>& photons, const EGMScaleSmearing* egm, const EnergyScaleMap* map,
+                      unsigned run, uint64_t event, const EcalRecHitCollection& ebHits,
+                      const EcalRecHitCollection& eeHits, bool smearInError) {
+    if (!egm && !map) return;
     for (auto& sp : photons) {
       const reco::Photon& pho = *sp.photon;
-      const double k = map.scale(pho.pt(), pho.superCluster()->eta());
-      std::shared_ptr<reco::Photon> corrected(pho.clone());   // keeps the full type (pat::Photon)
       const reco::Photon::P4type type = MMGVertexFit::energyType(pho);
-      corrected->setCorrectedEnergy(type, pho.getCorrectedEnergy(type) / k, pho.getCorrectedEnergyError(type) / k,
-                                    true);
+      const double energy = pho.getCorrectedEnergy(type);
+      double error = pho.getCorrectedEnergyError(type);
+      double f = 1.;
+      if (egm) {
+        sp.seedGain = EGMScaleSmearing::seedGain(pho, ebHits, eeHits);
+        const EGMScaleSmearing::Result r = egm->evaluate(pho, sp.seedGain, run, event, sp.index);
+        f = r.factor;
+        sp.egmFactor = r.factor;
+        sp.egmScaleErr = r.scaleErr;
+        sp.egmSmear = r.smear;
+        sp.egmSmearErr = r.smearErr;
+        sp.egmPostEE = r.postEE;
+        if (smearInError) error = std::hypot(error, r.smear * energy);
+      }
+      const double k = map ? map->scale(pho.pt(), pho.superCluster()->eta()) : 1.;
+      std::shared_ptr<reco::Photon> corrected(pho.clone());   // keeps the full type (pat::Photon)
+      corrected->setCorrectedEnergy(type, energy * f / k, error * f / k, true);
       sp.energyScale = k;
       sp.correctedPhoton = std::move(corrected);
     }

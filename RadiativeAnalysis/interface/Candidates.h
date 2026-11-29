@@ -37,9 +37,13 @@ namespace bmmg {
     float mva = -99.f;                  // photon MVA (ValueMap), -99 if not available
     int tightId = -1;                   // cut-based tight ID (ValueMap), -1 if not available
     std::vector<int> footprint;         // keys of the PF candidates of the photon (sorted; see NeutralParticle::key)
-    // energy-scale correction (applyPhotonScale): the photon with the energy / energyScale, used by the candidates
-    // (pre-fit mass, kinematic fit); the selection, the photon MVA and the pho_* branches use the original
-    float energyScale = 1.f;
+    // energy corrections (correctPhotons): the photon with the energy * egmFactor / energyScale, used by the
+    // candidates (pre-fit mass, kinematic fit); the selection, the photon MVA and the pho_* branches use the original
+    float energyScale = 1.f;            // residual correction k (EnergyScaleMap kPhoton)
+    float egmFactor = 1.f;              // EGM scale (data) or 1 + smearing (MC); 1 without EGMScaleSmearing
+    float egmScaleErr = 0.f, egmSmear = 0.f, egmSmearErr = 0.f;   // relative EGM uncertainties and smearing sigma
+    int egmPostEE = -1;                 // EGM era used: 0 pre-EE, 1 post-EE, -1 none
+    int seedGain = -1;                  // gain of the seed crystal (12, 6, 1); -1 if not evaluated
     std::shared_ptr<const reco::Photon> correctedPhoton;   // null: no correction
     const reco::Photon& corrected() const { return correctedPhoton ? *correctedPhoton : *photon; }
   };

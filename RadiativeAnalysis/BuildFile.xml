@@ -46,6 +46,7 @@
 <use name="root"/>
 <use name="rootmath"/>
 <use name="json"/>
+<use name="correctionlib"/>
 <export>
   <lib name="1"/>
 </export>

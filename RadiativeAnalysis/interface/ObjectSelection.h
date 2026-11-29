@@ -6,6 +6,7 @@
 
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/Candidates.h"
 #include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/EnergyScaleMap.h"
+#include "BsToMuMuGammaAnalysis/RadiativeAnalysis/interface/EGMScaleSmearing.h"
 #include "DataFormats/Common/interface/Handle.h"
 #include "DataFormats/Common/interface/ValueMap.h"
 #include "DataFormats/Common/interface/View.h"
@@ -68,10 +69,15 @@ namespace bmmg {
   // alone) p4Corr = p4, photonCorr = photon and energyScale = 1.
   void applyConversionScale(std::vector<SelectedConversion>& conversions, const EnergyScaleMap& map);
 
-  // residual energy correction of the photons (EnergyScaleMap::kPhoton, k at the photon pt and supercluster eta):
-  // sets energyScale = k and correctedPhoton, a copy with the energy of its candidate P4 type (and the P4) and the
-  // energy uncertainty divided by k
-  void applyPhotonScale(std::vector<SelectedPhoton>& photons, const EnergyScaleMap& map);
+  // energy corrections of the photons: EGM scale (data) / smearing (MC) factor f (egm, may be null) and the residual
+  // correction k (map, EnergyScaleMap::kPhoton, may be null; k at the original pt and supercluster eta, as derived).
+  // Sets the egm* fields, energyScale = k and correctedPhoton, a copy with the energy of its candidate P4 type (and
+  // the P4) multiplied by f / k. Its energy uncertainty is sigma * f / k with sigma = the regression uncertainty, and
+  // with smearInError (and egm) sqrt(sigma^2 + (smear E)^2): the data resolution is worse than the MC regression
+  // uncertainty by the EGM smearing. Nothing is done if both egm and map are null.
+  void correctPhotons(std::vector<SelectedPhoton>& photons, const EGMScaleSmearing* egm, const EnergyScaleMap* map,
+                      unsigned run, uint64_t event, const EcalRecHitCollection& ebHits,
+                      const EcalRecHitCollection& eeHits, bool smearInError);
 
   // high-purity tracks for the kaon legs, excluding the inner tracks of the selected muons;
   // "tracks" must outlive the result (SelectedTrack points to its elements)
