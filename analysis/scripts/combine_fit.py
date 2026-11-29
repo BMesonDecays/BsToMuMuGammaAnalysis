@@ -220,7 +220,7 @@ class Fitter:
         for x in (self.lo, self.hi, m.getVal()):
             m.setVal(x)
             b_vals.append(b_full * bkg.getVal(nset) * width)
-        logy = s_peak < 0.05 * max(b_vals)
+        logy = s_peak < 0.01 * max(b_vals)
         c = R.TCanvas('c', '', 800, 600)
         c.SetLeftMargin(0.13)
         c.SetLogy(logy)
@@ -432,10 +432,12 @@ def main():
         import matplotlib
         matplotlib.use('Agg')
         import matplotlib.pyplot as plt
+        
+        # plot significance vs BDT cut
         fig, ax = plt.subplots(figsize=(7, 4.5))
         x = range(len(ok))
         ax.plot(x, [r['Z_combine'] for r in ok], 'o-', label='Combine (background slope and yield float)')
-        ax.plot(x, [r['Z_known_bkg'] for r in ok], 's--', mfc='none', label='Asimov, known background')
+        # ax.plot(x, [r['Z_known_bkg'] for r in ok], 's--', mfc='none', label='Asimov, known background')
         ax.set_xticks(list(x))
         ax.set_xticklabels(['%g' % r['cut'] for r in ok], rotation=45)
         ax.set_xlabel('BDT score cut')
@@ -445,6 +447,23 @@ def main():
         ax.grid(alpha=0.3)
         ax.legend(fontsize=9)
         fig.savefig(os.path.join(work, 'significance_vs_cut.png'), bbox_inches='tight')
+        
+        # plot expected limit vs BDT cut
+        br = cfg['samples']['signal'].get('br_scale', 1.)
+        fig, ax = plt.subplots(figsize=(7, 4.5))
+        ax.plot(x, [r['r_exp']*br for r in ok], 'o-', label='expected limit')
+        ax.set_yscale('log')
+        ax.fill_between(x, [r['r_m1s']*br for r in ok], [r['r_p1s']*br for r in ok], color='C0', alpha=0.3, label=r'$\pm 1\sigma$')
+        ax.fill_between(x, [r['r_m2s']*br for r in ok], [r['r_p2s']*br for r in ok], color='C0', alpha=0.15, label=r'$\pm 2\sigma$')
+        ax.set_xticks(list(x))
+        ax.set_xticklabels(['%g' % r['cut'] for r in ok], rotation=45)
+        ax.set_xlabel('BDT score cut')
+        ax.set_ylabel('expected limit on $\\mathcal{B}$')
+        ax.set_title('B$_s\\to\\mu\\mu\\gamma$, Run 3 (%.0f fb$^{-1}$), $\\mathcal{B}$ = %.0e' % (cc['lumi']['target_recorded_pb'] / 1000., cfg['samples']['signal'].get('br_scale', 1.)), fontsize=10)
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=9)
+        fig.savefig(os.path.join(work, 'expected_limit_vs_cut.png'), bbox_inches='tight')
+        
     print('\nresults in %s' % os.path.join(work, 'results.csv'))
 
 

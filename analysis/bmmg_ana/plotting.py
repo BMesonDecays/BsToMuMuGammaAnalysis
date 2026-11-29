@@ -12,7 +12,7 @@ from hist import Hist  # noqa: E402
 hep.style.use('CMS')
 
 
-def _label(ax, data=False, lumi=None, label='Preliminary'):
+def _label(ax, data=False, lumi=None, label='Work in progress'):
     """CMS label; data=False adds 'Simulation'."""
     kw = dict(ax=ax, data=data, label=label, loc=0, com=13.6)
     if lumi:
