@@ -31,10 +31,11 @@
 #                    are set by the script from the task.
 
 defaults:
-  tag: v1
+  tag: v3
   storageSite: T3_CH_CERNBOX
-  outLFNDirBase: /store/user/{user}/bmmg_ntuples
+  outLFNDirBase: /store/user/{user}/bmmg_ntuples_v3
   options:
+    channels: [mmg, mmcg, mmgg]
     skim: 1                  # store only events with a valid B candidate
     skimMinVtxProb: 1.0e-3   # ... whose vertex probability is > 1e-3
 
@@ -97,6 +98,7 @@ tasks:
 
 
     lumiMask: /eos/user/c/cmsdqm/www/CAF/certification/Run3/PromptReco/Run3_2022_2023_Golden.json
+    unitsPerJob: 250
     options:
       globalTag: auto:run3_data_prompt
 

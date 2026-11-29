@@ -47,7 +47,7 @@ preselection:
   resonance veto: "dimu_resonance == 0"                    # J/psi, psi(2S), phi
   rho/omega veto: "dimu_mass < 0.70 or dimu_mass > 0.85"
   # both candidate muons matched to the trigger: same signal as the event-level flag, 15% less background
-  trigger: "mu1_trg_DoubleMu4_3_LowMass == 1 and mu2_trg_DoubleMu4_3_LowMass == 1"
+  trigger: "trg_DoubleMu4_3_LowMass == 1"
   # soft muons: "mu1_isSoft == 1 and mu2_isSoft == 1"
   # muon pt: "mu1_pt > 4 and mu2_pt > 3"
 
@@ -118,20 +118,20 @@ significance:
     min_sideband: 10             # sideband candidates per category
     slope_bkg_eff: 0.01          # exponential slope fitted to the sideband candidates of the top 1% of scores
 
-plots:                           # variable: [bins, low, high]
-  mass: [80, 4.5, 6.5]
-  vtxProb: [50, 0, 1]
-  cosAlpha3D: [50, 0.9, 1]
-  ctSig: [60, 0, 120]
-  dR_mumu_pho: [50, 0, 1.5]
-  dR_mu_pho_min: [50, 0, 1.5]
-  pho_ptFrac: [50, 0, 1]
-  helicity: [50, -1, 1]
-  lxySig: [60, 0, 60]
-  isolation: [50, 0, 1]
-  pt: [60, 0, 60]
-  mu1_pt: [50, 0, 30]
-  mu2_pt: [50, 0, 30]
-  pho_pt: [50, 0, 20]
-  pho_mva: [50, -1, 1]
-  mu1_mva: [50, 0, 1]
+# plots:                           # variable: [bins, low, high]
+#   mass: [80, 4.5, 6.5]
+#   vtxProb: [50, 0, 1]
+#   cosAlpha3D: [50, 0.9, 1]
+#   ctSig: [60, 0, 120]
+#   dR_mumu_pho: [50, 0, 1.5]
+#   dR_mu_pho_min: [50, 0, 1.5]
+#   pho_ptFrac: [50, 0, 1]
+#   helicity: [50, -1, 1]
+#   lxySig: [60, 0, 60]
+#   isolation: [50, 0, 1]
+#   pt: [60, 0, 60]
+#   mu1_pt: [50, 0, 30]
+#   mu2_pt: [50, 0, 30]
+#   pho_pt: [50, 0, 20]
+#   pho_mva: [50, -1, 1]
+#   mu1_mva: [50, 0, 1]
