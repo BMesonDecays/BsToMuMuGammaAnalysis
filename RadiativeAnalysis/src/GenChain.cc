@@ -54,7 +54,8 @@ void GenDecayChain::analyze() {
     extractKinematics();
     computeLifetimeVariables();
     classifyDecayMode();
-    sortPhotonsByPt();          // before the angular variables, which use the leading photon(s)
+    selectSignalParticles();
+    sortPhotonsByPt();         // before the angular variables, which use the leading photon(s)
     computeAngularVariables();
     fillDileptonVariables();
     info_.isValid = true;
@@ -310,8 +311,15 @@ void GenDecayChain::extractVertexInfo() {
 void GenDecayChain::classifyDecayMode() {
     int absBId = abs(info_.motherPdgId);
     int nMu = info_.nMuons;
-    int nGam = info_.nPhotons;
-   
+    // photons counted by their origin (PhotonInfo::origin): a topology needs photons from the expected source.
+    // Others are not counted, e.g. PHOTOS FSR (attached to the J/psi: pFromResonance; to a muon: pFSR).
+    // Note: PHOTOS FSR attached to the B itself (e.g. Bs -> mu mu + FSR) is pFromB and still counts.
+    int nGamFromB = 0, nGamFromNeutral = 0;
+    for (const PhotonInfo& p : info_.photons) {
+        if (p.origin == PhotonOrigin::pFromB) ++nGamFromB;
+        else if (p.origin == PhotonOrigin::pFromNeutral) ++nGamFromNeutral;
+    }
+
    
     // Pi0 gun sample
 
@@ -325,8 +333,8 @@ void GenDecayChain::classifyDecayMode() {
     
     // Three-body decays: B → μμγ
    
-    // nGam >= 1 / >= 2: extra photons are FSR (PHOTOS adds them to the B or resonance daughters)
-    if (nMu == 2 && nGam >= 1 && !info_.hasJpsi && !info_.hasNeutralMeson) {
+    // >= 1 / >= 2 photons of the expected origin: further photons (FSR) are allowed
+    if (nMu == 2 && nGamFromB >= 1 && !info_.hasJpsi && !info_.hasNeutralMeson) {
         info_.is3BodyDecay = true;
        
         if (absBId == 531) {
@@ -354,7 +362,7 @@ void GenDecayChain::classifyDecayMode() {
     
     // J/psi radiative: B → J/ψ(→μμ) + γ
  
-    if (nMu == 2 && nGam >= 1 && info_.hasJpsi && !info_.hasNeutralMeson) {
+    if (nMu == 2 && nGamFromB >= 1 && info_.hasJpsi && !info_.hasNeutralMeson) {
         info_.is3BodyDecay = true;
        
         if (absBId == 531) {
@@ -370,7 +378,7 @@ void GenDecayChain::classifyDecayMode() {
     // ========================================================================
     // Four-body decays: B → J/ψ(→μμ) + X(→γγ)
     // ========================================================================
-    if (nMu == 2 && nGam >= 2 && info_.hasJpsi && info_.hasNeutralMeson) {
+    if (nMu == 2 && nGamFromNeutral >= 2 && info_.hasJpsi && info_.hasNeutralMeson) {
         info_.is4BodyDecay = true;
        
         const int neutralId = abs(info_.neutralMesonId);
@@ -389,6 +397,35 @@ void GenDecayChain::classifyDecayMode() {
     info_.decayMode = kUnknown;
 }
 
+
+void GenDecayChain::selectSignalParticles() {
+    signalMuons_.clear();
+    signalPhotons_.clear();
+    if (muPlus_) signalMuons_.push_back(muPlus_);
+    if (muMinus_) signalMuons_.push_back(muMinus_);
+
+    int wanted = PhotonOrigin::pUnknown;   // pUnknown: no photon is matched
+    if (info_.is3BodyDecay) wanted = PhotonOrigin::pFromB;
+    else if (info_.is4BodyDecay || info_.decayMode == kPi0_Gun) wanted = PhotonOrigin::pFromNeutral;
+    if (wanted == PhotonOrigin::pUnknown) return;
+    for (const reco::Candidate* pho : photons_)
+        if (classifyPhotonOrigin(pho) == wanted) signalPhotons_.push_back(pho);
+}
+
+bool GenDecayChain::belongsTo(const reco::Candidate* finalState,
+                              const std::vector<const reco::Candidate*>& particles) const {
+    if (!finalState) return false;
+    // MiniAOD: a packed particle kept in the pruned collection is compared through its pruned copy
+    // (the chain is walked on the pruned collection); other packed particles are themselves in the chain
+    const reco::Candidate* start = finalState;
+    if (auto q = dynamic_cast<const pat::PackedGenParticle*>(finalState)) {
+        const auto& pruned = q->lastPrunedRef();
+        if (pruned.isNonnull() && pruned.isAvailable() && pruned->status() == 1) start = pruned.get();
+    }
+    for (const reco::Candidate* p : particles)
+        if (finalState == p || isAncestor(p, start)) return true;   // isAncestor includes start == p
+    return false;
+}
 
 void GenDecayChain::computeAngularVariables() {
    
@@ -574,7 +611,8 @@ GenDecayChain::TruthMatchInfo GenDecayChain::matchToGen(
     int expectedMotherPdgId,
     int expectedGMotherPdgId,
     float deltaRCut,
-    float deltaPtCut
+    float deltaPtCut,
+    const std::vector<const reco::Candidate*>* allowed
 ) const {
    
     TruthMatchInfo matchInfo;
@@ -594,6 +632,7 @@ GenDecayChain::TruthMatchInfo GenDecayChain::matchToGen(
                           recoTrack.eta(), recoTrack.phi());
        
         if (dR < minDeltaR && dR < deltaRCut) {
+            if (allowed && !belongsTo(&genPart, *allowed)) continue;
             float genPt = genPart.pt();
             float recoPt = recoTrack.pt();
             float ptDiff = std::abs(genPt - recoPt) / genPt;
@@ -656,8 +695,8 @@ GenDecayChain::TopologyMatch GenDecayChain::matchTopology(
     auto fromSignalB = [this](const TruthMatchInfo& m) {
         return m.isMatched && m.genIndex >= 0 && isAncestor(BMeson_, finalState_[m.genIndex]);
     };
-    topoMatch.mu1Info = matchToGen(recoMu1, 13, 0, 0, 0.05, 0.5);
-    topoMatch.mu2Info = matchToGen(recoMu2, 13, 0, 0, 0.05, 0.5);
+    topoMatch.mu1Info = matchMuonToGen(recoMu1);
+    topoMatch.mu2Info = matchMuonToGen(recoMu2);
    
     topoMatch.mu1Matched = fromSignalB(topoMatch.mu1Info);
     topoMatch.mu2Matched = fromSignalB(topoMatch.mu2Info);
@@ -666,7 +705,7 @@ GenDecayChain::TopologyMatch GenDecayChain::matchTopology(
     for (size_t i = 0; i < recoPhotons.size(); ++i) {
         if (!recoPhotons[i]) continue;
        
-        TruthMatchInfo photonInfo = matchToGen(*recoPhotons[i], 22, 0, 0, 0.1, 0.5);
+        TruthMatchInfo photonInfo = matchPhotonToGen(*recoPhotons[i]);
         topoMatch.photonInfo.push_back(photonInfo);
        
         if (i == 0 && fromSignalB(photonInfo)) topoMatch.photon1Matched = true;

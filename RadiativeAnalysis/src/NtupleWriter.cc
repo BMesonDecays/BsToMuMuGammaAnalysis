@@ -181,8 +181,9 @@ namespace bmmg {
                        "mu1FitPt", "mu1FitEta", "mu1FitPhi", "mu2FitPt", "mu2FitEta", "mu2FitPhi",
                        "helicity", "coplanarity", "cosThetaL", "isolation", "maxTrackCompatibility",
                        "pointingAngle", "vtxOnlyProb", "vtxOnlyChi2", "vtxOnlyNdof", "cosAlpha3DVtxOnly",
+                       "dimuConstrChi2", "dimuConstrNdof", "dimuConstrProb",
                        "pvSumPt", "pvVecSumPt"});
-    bookInts(b_, p, {"pvNTracks", "mu1InPV", "mu2InPV"});
+    bookInts(b_, p, {"pvNTracks", "mu1InPV", "mu2InPV", "dimuMassConstrained"});
     for (const std::string& d : isoDaughters(ch))
       for (const char* v : {"IsoCh", "IsoNeu"}) b_.bookVector<float>(p + d + v);
     if (ch.legs.size() > 1) b_.bookVector<float>(p + "xMass");   // diphoton / KK mass (pre-fit)
@@ -590,11 +591,19 @@ namespace bmmg {
         const GlobalVector d1 = r.vertexOnlyPosition - GlobalPoint(pv.x(), pv.y(), pv.z());
         const double a1 = MMGVertexFit::pointingAngle(r.vertexOnlyMomentum, d1);
         F("cosAlpha3DVtxOnly").push_back(a1 >= 0 ? std::cos(a1) : -2.);
+        // dimuon mass-constrained fit (resonant dimuons); -1 if the dimuon was not constrained
+        I("dimuMassConstrained").push_back(r.dimuonMassConstrained);
+        F("dimuConstrChi2").push_back(r.dimuonChi2);
+        F("dimuConstrNdof").push_back(r.dimuonNdof);
+        F("dimuConstrProb").push_back(r.dimuonNdof > 0 ? TMath::Prob(r.dimuonChi2, static_cast<int>(std::lround(r.dimuonNdof)))
+                                                       : -1.);
       } else {
         for (const char* n : {"mass", "pt", "eta", "phi", "vtxChi2", "vtxNdof", "vtxProb", "svX", "svY", "svZ",
                               "svXErr", "svYErr", "svZErr", "fitDimuonMass",
-                              "pointingAngle", "vtxOnlyChi2", "vtxOnlyNdof", "vtxOnlyProb", "cosAlpha3DVtxOnly"})
+                              "pointingAngle", "vtxOnlyChi2", "vtxOnlyNdof", "vtxOnlyProb", "cosAlpha3DVtxOnly",
+                              "dimuConstrChi2", "dimuConstrNdof", "dimuConstrProb"})
           F(n).push_back(kNaN);
+        I("dimuMassConstrained").push_back(0);
         for (const auto& d : daughterNames)
           for (const char* v : {"FitPt", "FitEta", "FitPhi"}) F(d + v).push_back(kNaN);
       }

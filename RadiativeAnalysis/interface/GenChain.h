@@ -200,18 +200,25 @@ public:
    
     ~GenDecayChain() = default;
     const GenInfo& info() const { return info_; }
+    // allowed: if given, only final-state particles that are, or descend from, one of these gen particles
+    // are considered (see signalMuons_, signalPhotons_)
     TruthMatchInfo matchToGen(
         const reco::Candidate& recoTrack,
         int expectedPdgId = 0,
         int expectedMotherPdgId = 0,
         int expectedGMotherPdgId = 0,
         float deltaRCut = 0.05,
-        float deltaPtCut = 0.5
+        float deltaPtCut = 0.5,
+        const std::vector<const reco::Candidate*>* allowed = nullptr
     ) const;
-   
-    // Convenience methods
-    TruthMatchInfo matchMuonToGen(const reco::Candidate& recoMuon) const { return matchToGen(recoMuon, 13, 0, 0, 0.05, 0.5); }
-    TruthMatchInfo matchPhotonToGen(const reco::Candidate& recoPhoton)const { return matchToGen(recoPhoton, 22, 0, 0, 0.1, 0.5); }
+
+    // Convenience methods: muons and photons are matched only to the gen particles of the decay chain
+    TruthMatchInfo matchMuonToGen(const reco::Candidate& recoMuon) const {
+        return matchToGen(recoMuon, 13, 0, 0, 0.05, 0.5, &signalMuons_);
+    }
+    TruthMatchInfo matchPhotonToGen(const reco::Candidate& recoPhoton) const {
+        return matchToGen(recoPhoton, 22, 0, 0, 0.1, 0.5, &signalPhotons_);
+    }
     TopologyMatch matchTopology(
         const reco::Candidate& recoMu1,
         const reco::Candidate& recoMu2,
@@ -245,6 +252,11 @@ private:
     const reco::Candidate* muPlus_;
     const reco::Candidate* muMinus_;
     std::vector<const reco::Candidate*> photons_;
+    // gen particles the reco objects may be matched to (selectSignalParticles):
+    // muons: mu+ and mu- of the chain; photons: those defining the classified decay mode
+    // (pFromB in the 3-body modes, pFromNeutral in the 4-body modes and the pi0 gun, none otherwise)
+    std::vector<const reco::Candidate*> signalMuons_;
+    std::vector<const reco::Candidate*> signalPhotons_;
     const reco::Candidate* jpsi_;
     const reco::Candidate* neutralMeson_;
     const reco::Candidate* vectorMeson_;
@@ -259,6 +271,9 @@ private:
     void extractKinematics();
     void computeLifetimeVariables();
     void classifyDecayMode();
+    void selectSignalParticles();
+    // is the final-state particle one of the given gen particles, or a descendant of one?
+    bool belongsTo(const reco::Candidate* finalState, const std::vector<const reco::Candidate*>& particles) const;
     void computeAngularVariables();
     void fillDileptonVariables();
    
