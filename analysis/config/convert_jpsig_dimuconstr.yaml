@@ -1,0 +1,35 @@
+# Configuration of convert.py for the Bs -> J/psi gamma ntuples with and without the PDG-mass constraint
+# of the resonant dimuon (crab/tasks_jpsig_dimuconstr.yaml). Each dataset is the original CRAB task plus
+# its recovery task (crab/tasks_jpsig_dimuconstr_recovery.yaml: the jobs killed at T2_US_Vanderbilt);
+# no file is in both. Expected: 40 files and nEvents = 4576949 per dataset.
+#
+#   python3 convert.py config/convert_jpsig_dimuconstr.yaml [--datasets NAME ...] [--workers 16] [--dry-run]
+
+output: ~/bmmg/parquet_jpsig_dimuconstr
+
+# the CRAB tasks ran the mmg channel only
+channels: [mmg]
+
+# same loose preselection as config/convert.yaml
+preselection: "fitOK == 1 and vtxProb > 1e-3"
+
+drop_columns: []
+
+chunk_files: 200
+workers: 16
+compression: zstd
+
+datasets:
+  BsToJPsiGamma_2022EE_dimuConstr1:
+    files:
+      - /eos/user/p/psajdak/bmmg_ntuples/BsToJPsiG-JPsiTo2Mu_SoftQCD_TuneCP5_13p6TeV_pythia8-evtgen/BsToJPsiG_Run3Summer22EE_dimuConstr1/*/*/bmmg_ntuple_*.root
+      - /eos/user/p/psajdak/bmmg_ntuples/BsToJPsiG_Run3Summer22EE/BsToJPsiG_Run3Summer22EE_dimuConstr1_recovery/*/*/bmmg_ntuple_*.root
+    isMC: true
+    label: "Bs -> J/psi gamma, Run3Summer22EE, dimuon mass constraint"
+
+  BsToJPsiGamma_2022EE_dimuConstr0:
+    files:
+      - /eos/user/p/psajdak/bmmg_ntuples/BsToJPsiG-JPsiTo2Mu_SoftQCD_TuneCP5_13p6TeV_pythia8-evtgen/BsToJPsiG_Run3Summer22EE_dimuConstr0/*/*/bmmg_ntuple_*.root
+      - /eos/user/p/psajdak/bmmg_ntuples/BsToJPsiG_Run3Summer22EE/BsToJPsiG_Run3Summer22EE_dimuConstr0_recovery/*/*/bmmg_ntuple_*.root
+    isMC: true
+    label: "Bs -> J/psi gamma, Run3Summer22EE, no dimuon mass constraint"
