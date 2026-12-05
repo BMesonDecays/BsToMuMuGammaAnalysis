@@ -1,0 +1,26 @@
+# Configuration of convert.py for the Bs -> J/psi(mu mu) eta(gamma gamma) ntuples
+# (crab/tasks_jpsieta.yaml, CRAB task 261203_145750, dimuon J/psi mass constraint on, skim 0).
+# One CRAB task, no recovery task: expected 22 files.
+#
+#   python3 convert.py config/convert_jpsieta.yaml [--datasets NAME ...] [--workers 16] [--dry-run]
+
+output: ~/bmmg/parquet_jpsieta
+
+# the CRAB task ran the mmg (one eta photon) and mmgg (both eta photons) channels
+channels: [mmg, mmgg]
+
+# same loose preselection as config/convert.yaml
+preselection: "fitOK == 1 and vtxProb > 1e-3"
+
+drop_columns: []
+
+chunk_files: 200
+workers: 16
+compression: zstd
+
+datasets:
+  BsToJPsiEta_2022EE_dimuConstr1:
+    files:
+      - /eos/user/p/psajdak/bmmg_ntuples/BsToJPsiEta-JPsiTo2Mu-EtaTo2G_SoftQCD_TuneCP5_13p6TeV_pythia8-evtgen/BsToJPsiEta_Run3Summer22EE_dimuConstr1/*/*/bmmg_ntuple_*.root
+    isMC: true
+    label: "Bs -> J/psi eta(gamma gamma), Run3Summer22EE, dimuon mass constraint"
