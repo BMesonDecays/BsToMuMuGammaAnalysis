@@ -256,7 +256,8 @@ void GenDecayChain::extractKinematics() {
         const reco::Candidate* mother = findMother(photon);
         pInfo.motherPdgId = mother ? mother->pdgId() : 0;
         pInfo.isHardProcess = isFromHardProcess(photon);
-       
+        pInfo.particle = photon;
+
         // Compute deltaR to muons
         if (muPlus_) {
             pInfo.deltaR_mu1 = deltaR(photon->eta(), photon->phi(),
@@ -441,20 +442,31 @@ void GenDecayChain::computeAngularVariables() {
         }
     }
    
-   
-    if (info_.is4BodyDecay && info_.nPhotons >= 2) {
-        TLorentzVector photon1 = info_.photons[0].p4;
-        TLorentzVector photon2 = info_.photons[1].p4;
+
+    // photons of the neutral meson (pi0 / eta / eta'): other photons (e.g. PHOTOS FSR from the J/psi) are not used.
+    // The diphoton variables need exactly two of them (X -> gamma gamma); otherwise (e.g. eta -> 3 pi0)
+    // they keep their default (-999).
+    std::vector<const PhotonInfo*> fromNeutral;
+    for (const PhotonInfo& p : info_.photons)
+        if (p.origin == PhotonOrigin::pFromNeutral) fromNeutral.push_back(&p);
+    if (fromNeutral.size() != 2) return;
+    const TLorentzVector& photon1 = fromNeutral[0]->p4;   // pt-ordered (sortPhotonsByPt)
+    const TLorentzVector& photon2 = fromNeutral[1]->p4;
+
+    // opening of the two photons (4-body modes, pi0 gun)
+    info_.diphotonDeltaR = photon1.DeltaR(photon2);
+
+    if (info_.is4BodyDecay) {
         TLorentzVector diphoton = photon1 + photon2;
-       
+
         info_.helicity4 = computeHelicity(diphoton, info_.Bp4);
-       
+
         if (info_.hasMuonPlus && info_.hasMuonMinus) {
             info_.coplanarity4 = computeCoplanarity(info_.muPlusP4, info_.muMinusP4,
                                                    diphoton, info_.Bp4);
             info_.fourBodyMass = (info_.muPlusP4 + info_.muMinusP4 + diphoton).M();
         }
-       
+
         info_.diphotonMass = diphoton.M();
         info_.diphotonPt = diphoton.Pt();
     }
@@ -745,6 +757,14 @@ int GenDecayChain::countMuonsInDecayChain(const reco::Candidate* particle) const
         }
     }
     return count;
+}
+
+int GenDecayChain::photonIndex(const TruthMatchInfo& match) const {
+    if (!match.isMatched || match.genIndex < 0) return -1;
+    const reco::Candidate* fs = finalState_[match.genIndex];
+    for (size_t k = 0; k < info_.photons.size(); ++k)
+        if (info_.photons[k].particle && belongsTo(fs, {info_.photons[k].particle})) return k;
+    return -1;
 }
 
 bool GenDecayChain::fromSignalB(const TruthMatchInfo& match) const {

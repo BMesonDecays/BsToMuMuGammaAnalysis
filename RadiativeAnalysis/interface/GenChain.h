@@ -79,9 +79,10 @@ public:
         float deltaR_mu1;
         float deltaR_mu2;
         bool isHardProcess;
-       
+        const reco::Candidate* particle;   // the gen particle (see photonIndex)
+
         PhotonInfo() : origin(PhotonOrigin::pUnknown), motherPdgId(0),
-                      deltaR_mu1(-1), deltaR_mu2(-1), isHardProcess(false) {}
+                      deltaR_mu1(-1), deltaR_mu2(-1), isHardProcess(false), particle(nullptr) {}
     };
    
     
@@ -122,6 +123,9 @@ public:
         float dimuonPt;
         float diphotonMass;
         float diphotonPt;
+        // deltaR between the two photons of the neutral meson (pi0 / eta / eta' -> gamma gamma, pi0 gun);
+        // -999 unless there are exactly two pFromNeutral photons
+        float diphotonDeltaR;
         float triBodyMass;
         float fourBodyMass;
        
@@ -146,7 +150,7 @@ public:
             helicity3(-999), coplanarity3(-999), cosTheta_l(-999),
             helicity4(-999), coplanarity4(-999),
             dimuonMass(-999), dimuonPt(-999),
-            diphotonMass(-999), diphotonPt(-999),
+            diphotonMass(-999), diphotonPt(-999), diphotonDeltaR(-999),
             triBodyMass(-999), fourBodyMass(-999),
             decayMode(kUnknown),
             is3BodyDecay(false), is4BodyDecay(false),
@@ -239,6 +243,9 @@ public:
     const reco::Candidate* genParticle(const TruthMatchInfo& match) const {
         return (match.genIndex >= 0) ? finalState_[match.genIndex] : nullptr;
     }
+    // index in info().photons (pt-ordered, as the gen_pho_* branches) of the gen photon of a match;
+    // -1 if not matched or the matched particle is not one of the photons of the decay chain
+    int photonIndex(const TruthMatchInfo& match) const;
    
 private:
     GenInfo info_;

@@ -97,7 +97,7 @@ namespace bmmg {
                             "sigmaIphiIphi", "hOverE", "seedTime", "fitEnergyErr", "pfIsoCharged", "pfIsoNeutral",
                             "pfIsoPhoton", "trkIsoR03", "ecalPFClusterIso", "hcalPFClusterIso"});
     if (isMC_) {
-      bookInts(b_, "pho_", {"genPdgId", "genMotherPdgId", "genFromSignalB"});
+      bookInts(b_, "pho_", {"genPdgId", "genMotherPdgId", "genFromSignalB", "genPhoIdx"});
       bookFloats(b_, "pho_", {"genDR"});
     }
 
@@ -155,7 +155,7 @@ namespace bmmg {
                             "gen_muPlus_pt", "gen_muPlus_eta", "gen_muPlus_phi",
                             "gen_muMinus_pt", "gen_muMinus_eta", "gen_muMinus_phi",
                             "gen_dimuonMass", "gen_helicity", "gen_coplanarity", "gen_cosThetaL", "gen_triBodyMass",
-                            "gen_diphotonMass", "gen_fourBodyMass", "gen_helicity4", "gen_coplanarity4"})
+                            "gen_diphotonMass", "gen_diphotonDR", "gen_fourBodyMass", "gen_helicity4", "gen_coplanarity4"})
         b_.bookScalar<float>(n, kNaN);
       bookInts(b_, "gen_pho_", {"origin", "motherPdgId"});
       bookFloats(b_, "gen_pho_", {"pt", "eta", "phi"});
@@ -384,6 +384,8 @@ namespace bmmg {
         b_.vec<int>("pho_genPdgId").push_back(m.genPdgId);
         b_.vec<int>("pho_genMotherPdgId").push_back(m.genMotherPdgId);
         b_.vec<int>("pho_genFromSignalB").push_back(fromB);
+        // index of the matched gen photon in the gen_pho_* branches (-1: not matched)
+        b_.vec<int>("pho_genPhoIdx").push_back(gen ? gen->photonIndex(m) : -1);
         b_.vec<float>("pho_genDR").push_back(m.isMatched ? m.deltaR : -1.f);
       }
     }
@@ -591,7 +593,8 @@ namespace bmmg {
         const GlobalVector d1 = r.vertexOnlyPosition - GlobalPoint(pv.x(), pv.y(), pv.z());
         const double a1 = MMGVertexFit::pointingAngle(r.vertexOnlyMomentum, d1);
         F("cosAlpha3DVtxOnly").push_back(a1 >= 0 ? std::cos(a1) : -2.);
-        // dimuon mass-constrained fit (resonant dimuons); -1 if the dimuon was not constrained
+        // dimuon mass-constrained fit (resonant dimuons): dimuMassConstrained 0/1; chi2, ndof and prob are -1
+        // if the dimuon was not constrained (-999 if the B fit failed, see below)
         I("dimuMassConstrained").push_back(r.dimuonMassConstrained);
         F("dimuConstrChi2").push_back(r.dimuonChi2);
         F("dimuConstrNdof").push_back(r.dimuonNdof);
@@ -665,6 +668,7 @@ namespace bmmg {
     b_.scalar<int>("gen_neutralMesonPdgId") = g.neutralMesonId;
     b_.scalar<int>("gen_vectorMesonPdgId") = g.vectorMesonId;
     b_.scalar<float>("gen_diphotonMass") = g.diphotonMass;
+    b_.scalar<float>("gen_diphotonDR") = g.diphotonDeltaR;   // -999: not exactly two photons of the neutral meson
     b_.scalar<float>("gen_fourBodyMass") = g.fourBodyMass;
     b_.scalar<float>("gen_helicity4") = g.helicity4;
     b_.scalar<float>("gen_coplanarity4") = g.coplanarity4;
