@@ -1,0 +1,27 @@
+# Configuration of convert.py for the Bd -> J/psi(mu mu) pi0(gamma gamma) ntuples
+# (private AOD of akalinow, Run3 2024 pile-up, CMSSW_14_0_21; HTCondor jobs of
+# RadiativeAnalysis/condor/submit_bdjpsipi0.sub, dimuon J/psi mass constraint on, skim 0).
+# One job per input file: expected 301 files.
+#
+#   python3 convert.py config/convert_bdjpsipi0.yaml [--datasets NAME ...] [--workers 16] [--dry-run]
+
+output: ~/bmmg/parquet_bdjpsipi0
+
+# the jobs ran the mmg (one pi0 photon) and mmgg (both pi0 photons) channels
+channels: [mmg, mmgg]
+
+# same loose preselection as config/convert.yaml
+preselection: "fitOK == 1 and vtxProb > 1e-3"
+
+drop_columns: []
+
+chunk_files: 200
+workers: 16
+compression: zstd
+
+datasets:
+  BdToJpsiPi0_2024PU_dimuConstr1:
+    files:
+      - /eos/user/p/psajdak/bmmg_ntuples/BdToJpsiPi0_private/BdToJpsiPi0_Run2024PU_dimuConstr1/bmmg_ntuple_*.root
+    isMC: true
+    label: "Bd -> J/psi pi0(gamma gamma), private Run3 2024 PU, dimuon mass constraint"

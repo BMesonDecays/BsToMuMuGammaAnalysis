@@ -25,6 +25,8 @@
 #                photon (p -> p / s; conv_scale stores s, conv_* and chic stay uncorrected): 'default' (the 2022
 #                data map, data/conv_scale_2022.json, also for MC, as AN-2023/035), 'none', or a path (absolute
 #                or relative to the CMSSW search path)
+#   hltProcess   process name of the HLT products (TriggerResults, trigger summary), default HLT; e.g. fullsim
+#                for private samples where GEN-SIM-DIGI-HLT-RECO ran in one process (BdToJpsiPi0 of akalinow)
 #   maxEvents, outputFile (standard VarParsing options)
 
 import FWCore.ParameterSet.Config as cms
@@ -58,6 +60,8 @@ options.register('skimMinVtxProb', -1., VarParsing.multiplicity.singleton, VarPa
                  'vertex probability a candidate needs for the skim (< 0: any successful fit)')
 options.register('convScaleMap', 'default', VarParsing.multiplicity.singleton, VarParsing.varType.string,
                  "converted-photon energy-scale map: 'default' (2022 data map), 'none', or a JSON file")
+options.register('hltProcess', 'HLT', VarParsing.multiplicity.singleton, VarParsing.varType.string,
+                 'process name of the HLT products (TriggerResults, trigger summary)')
 options.register('verbose', 0, VarParsing.multiplicity.singleton, VarParsing.varType.int,
                  'print the trigger filters used for the muon matching')
 options.setDefault('outputFile', 'bmmg_ntuple.root')
@@ -140,6 +144,9 @@ process.bmmg = radiativeAnalysis.clone(
     conversions=collections['conversions'],
     genParticles=collections['genParticles'],
     pileup=collections['pileup'],
+    triggerResults=cms.InputTag('TriggerResults', '', options.hltProcess),
+    triggerEvent=cms.InputTag('hltTriggerSummaryAOD', '', options.hltProcess),
+    hltProcess=options.hltProcess,
     doMuMuGamma='mmg' in channels,
     doMuMuConvGamma='mmcg' in channels,
     doMuMuGammaGamma='mmgg' in channels,
