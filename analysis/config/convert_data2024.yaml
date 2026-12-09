@@ -1,0 +1,28 @@
+# Configuration of convert.py for the 2024 ParkingDoubleMuonLowMass0-7 data ntuples: crab/tasks_data2024.yaml and its
+# recovery tasks (tasks_data2024_recovery.yaml ... _recovery4.yaml; output directories <task>_v1, _v1_recovery, ...,
+# _v1_recovery4). mmg and mmgg channels, dimuon mass constraint on, skim 1 (skimMinVtxProb 1e-3).
+# Expected: 46089 files (one per finished job). The lumis of the original and recovery tasks do not overlap; the 2
+# duplicates (2024B stream 0, original jobs 64 and 86, identical to recovery jobs 1 and 2) were renamed to
+# *.root.duplicate and are not matched. Processed lumis: crab/processedLumis_2024/.
+#
+#   python3 convert.py config/convert_data2024.yaml [--workers 16] [--dry-run]
+
+output: ~/bmmg/parquet_data2024
+
+# the CRAB tasks ran the mmg and mmgg channels only
+channels: [mmg, mmgg]
+
+# same loose preselection as config/convert.yaml
+preselection: "fitOK == 1 and vtxProb > 1e-3"
+
+drop_columns: []
+
+chunk_files: 200
+workers: 16
+compression: zstd
+
+datasets:
+  Parking2024:
+    files: /eos/user/p/psajdak/bmmg_ntuples/ParkingDoubleMuonLowMass[0-7]/ParkingDoubleMuonLowMass[0-7]_Run2024*_v1*/*/*/bmmg_ntuple_*.root
+    isMC: false
+    label: "2024 data, ParkingDoubleMuonLowMass0-7"

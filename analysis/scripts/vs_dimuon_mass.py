@@ -22,7 +22,7 @@ import pandas as pd  # noqa: E402
 SAMPLES = [('BsToJPsiGamma_2022EE_dimuConstr1', 'J/psi mass constraint', '#257de0'),
            ('BsToJPsiGamma_2022EE_dimuConstr0', 'no constraint', '#f47230')]
 COLS = ['genMatched', 'dimu_resonance', 'pho_isEB', 'phoMvaNoMu', 'pho_mva', 'pho_r9', 'vtxProb', 'mass',
-        'gen_B_mass', 'dimu_mass', 'gen_dimuonMass', 'fitDimuonMass']
+        'gen_B_mass', 'dimu_mass', 'gen_dimuonMass', 'fitDimuonMass', 'trg_DoubleMu4_3_LowMass']
 JPSI = 3.0969
 TEXT, GRID = '#333333', '#e6e6e6'
 

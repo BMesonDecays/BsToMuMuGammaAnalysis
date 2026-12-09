@@ -19,7 +19,8 @@ import pandas as pd  # noqa: E402
 SAMPLES = [('1', 'J/psi mass constraint', '#257de0'), ('0', 'no constraint', '#f47230')]
 KEYS = ['evt_run', 'evt_lumi', 'evt_event', 'mu1', 'mu2', 'pho']
 COLS = KEYS + ['genMatched', 'dimu_resonance', 'pho_isEB', 'mass', 'prefitMass', 'gen_B_mass', 'pho_pt',
-               'gen_pho1_pt', 'pho_r9', 'pho_mva', 'phoMvaNoMu', 'pho_tightId', 'phoTightIdNoMu', 'vtxProb']
+               'gen_pho1_pt', 'pho_r9', 'pho_mva', 'phoMvaNoMu', 'pho_tightId', 'phoTightIdNoMu', 'vtxProb',
+               'trg_DoubleMu4_3_LowMass']
 # regions of m - m_gen [GeV], ordered low -> high; colours: blue ramp (low), neutral (core), orange ramp (high)
 REGIONS = [('far low  (< -0.3)', -np.inf, -0.3, '#1757ac'), ('near low (-0.3, -0.05)', -0.3, -0.05, '#84b9f3'),
            ('core     (|d| < 0.05)', -0.05, 0.05, '#555555'), ('near high (0.05, 0.3)', 0.05, 0.3, '#f9b48f'),
@@ -27,10 +28,12 @@ REGIONS = [('far low  (< -0.3)', -np.inf, -0.3, '#1757ac'), ('near low (-0.3, -0
 TEXT, GRID = '#333333', '#e6e6e6'
 
 
-def load(base, tag):
+def load(base, tag, selection=None):
     fs = sorted(glob.glob(os.path.join(base, 'BsToJPsiGamma_2022EE_dimuConstr%s' % tag, 'mmg', 'part-*.parquet')))
     df = pd.concat([pd.read_parquet(f, columns=COLS) for f in fs], ignore_index=True)
     df = df[(df.genMatched == 1) & (df.dimu_resonance == 1) & (df.pho_isEB == 1)].copy()
+    if selection:
+        df = df.query(selection).copy()
     df['d'] = df.mass - df.gen_B_mass
     df['region'] = pd.cut(df.d, [r[1] for r in REGIONS] + [np.inf], labels=[r[0] for r in REGIONS], right=False)
     return df.reset_index(drop=True)
@@ -63,11 +66,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--parquet', default='~/bmmg/parquet_jpsig_dimuconstr')
     ap.add_argument('--output', default='~/bmmg/results/jpsig_dimuconstr/barrel')
+    ap.add_argument('--selection', help='extra pandas query for both samples, e.g. "trg_DoubleMu4_3_LowMass == 1"')
     args = ap.parse_args()
     base, out = os.path.expanduser(args.parquet), os.path.expanduser(args.output)
     os.makedirs(out, exist_ok=True)
-    dfs = {tag: load(base, tag) for tag, _, _ in SAMPLES}
+    dfs = {tag: load(base, tag, args.selection) for tag, _, _ in SAMPLES}
     summary = {}
+    title = 'Mass resolution, gen-matched, dimu_resonance == 1, photon in barrel'
+    if args.selection:
+        title = title + ',\n' + args.selection
 
     # 1. resolution, barrel only
     bins = np.linspace(-0.6, 0.6, 81)
@@ -85,7 +92,7 @@ def main():
                        label='%s  (median %.1f MeV, $\\sigma_{eff}$ %.1f MeV)'
                        % (label, summary[label]['median_d_MeV'], summary[label]['sigma_eff_MeV']))
     axes[0].set_ylabel('candidates / bin (normalised)', color=TEXT)
-    axes[0].set_title('Mass resolution, gen-matched, dimu_resonance == 1, photon in barrel', color=TEXT, loc='left', fontsize=11)
+    axes[0].set_title(title, color=TEXT, loc='left', fontsize=11)
     axes[0].legend(frameon=False, fontsize=8.5, labelcolor=TEXT, loc='upper left')
     style(axes[0])
     h1, h0 = hs

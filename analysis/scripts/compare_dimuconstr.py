@@ -29,7 +29,7 @@ SAMPLES = [  # (dataset, legend label, colour: categorical slots 1 and 2 of the 
 ]
 KEYS = ['evt_run', 'evt_lumi', 'evt_event', 'mu1', 'mu2', 'pho']
 COLS = KEYS + ['genMatched', 'mass', 'massErr', 'gen_B_mass', 'dimuMassConstrained', 'dimu_resonance',
-               'pho_isEB', 'pho_mva', 'phoMvaNoMu', 'pho_r9', 'vtxProb']
+               'pho_isEB', 'pho_mva', 'phoMvaNoMu', 'pho_r9', 'vtxProb', 'trg_DoubleMu4_3_LowMass']
 TEXT, GRID = '#333333', '#e6e6e6'
 
 
